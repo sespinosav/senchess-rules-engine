@@ -632,3 +632,51 @@ impl Position {
         ("playing", claims)
     }
 }
+
+impl Position {
+    /// Conservative material test for resignation and flag fall.
+    /// A possible helpmate counts. A forced win is not required.
+    pub fn has_mating_material(&self, black: bool) -> bool {
+        let b = &self.bb;
+        let us = usize::from(black) * 6;
+        let them = 6 - us;
+        if b[us] | b[us + 3] | b[us + 4] != 0 {
+            return true;
+        }
+        if b[us + 1] != 0 {
+            return b[us + 1].count_ones() > 1
+                || b[us + 2] != 0
+                || b[them] | b[them + 1] | b[them + 2] | b[them + 3] != 0;
+        }
+        if b[us + 2] == 0 {
+            return false;
+        }
+        let bishops = b[2] | b[8];
+        let dark = 0xaa55aa55aa55aa55;
+        (bishops & dark != 0 && bishops & !dark != 0) || b[them] | b[them + 1] != 0
+    }
+    pub fn checked_square(&self) -> Option<String> {
+        self.in_check()
+            .then(|| name(self.bb[6 * self.side + 5].trailing_zeros() as usize))
+    }
+    // Deterministic Zobrist features. Exact position equality still decides claims.
+    pub(crate) fn position_hash(&self, legal: &[Move]) -> String {
+        fn feature(n: u64) -> u64 {
+            let mut x = n.wrapping_add(0x9e3779b97f4a7c15);
+            x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
+            x ^ (x >> 31)
+        }
+        let key = self.key(legal);
+        let mut z = feature(768 + key.side as u64) ^ feature(770 + u64::from(key.rights));
+        if let Some(ep) = key.ep {
+            z ^= feature(786 + (ep % 8) as u64)
+        }
+        for (i, bits) in key.bb.iter().enumerate() {
+            for j in squares(*bits) {
+                z ^= feature((64 * i + j) as u64)
+            }
+        }
+        format!("{z:016x}")
+    }
+}

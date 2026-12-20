@@ -3,3 +3,4 @@ mod rules;
 pub use rules::*;
 mod protocol;
 pub use protocol::evaluate;
+pub mod clock;

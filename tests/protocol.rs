@@ -107,3 +107,22 @@ fn undo_snapshots() {
         assert_eq!(p.fen(), START)
     }
 }
+
+#[test]
+fn rules_only_advance_on_explicit_moves() {
+    use senchess_engine::evaluate;
+    let (_, start) = evaluate(r#"{"protocol":1}"#);
+    let (_, repeated) = evaluate(r#"{"protocol":1}"#);
+    assert_eq!(start["version"], 0);
+    assert_eq!(start["position_hash"], repeated["position_hash"]);
+    assert_eq!(start["legal"].as_array().unwrap().len(), 20);
+    let (_, response) = evaluate(r#"{"protocol":1,"uci":"e2e4"}"#);
+    assert_eq!(response["version"], 1);
+    assert_eq!(response["san"], serde_json::json!(["e4"]));
+    assert_eq!(response["sideToMove"], "black");
+    assert_eq!(response["clock"], serde_json::Value::Null);
+    for metadata in ["actor_id", "rating", "mode", "opponent", "bestmove"] {
+        let q = serde_json::json!({"protocol":1,(metadata):"external"});
+        assert_eq!(evaluate(&q.to_string()).0, 400);
+    }
+}

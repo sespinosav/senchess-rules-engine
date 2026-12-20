@@ -1,0 +1,42 @@
+#![forbid(unsafe_code)]
+use senchess_engine::{
+    Position,
+    clock::{Clock, Control},
+    evaluate,
+};
+use serde_json::{Value, json};
+fn process(v: Value) -> Option<Value> {
+    if let Some(color) = v.get("mating_side") {
+        let pos = Position::parse(v["fen"].as_str()?)?;
+        return Some(json!(pos.has_mating_material(color.as_str()? == "b")));
+    }
+    if v.get("time_control").is_none() {
+        let (status, body) = evaluate(&v.to_string());
+        return Some(json!([status, body]));
+    }
+    let c: Control = serde_json::from_value(v["time_control"].clone()).ok()?;
+    let now = v["now"].as_u64()?;
+    let mut clock: Option<Clock> = if v["clock"].is_null() {
+        c.start(v["turn"].as_str()?, now).ok()?
+    } else {
+        serde_json::from_value(v["clock"].clone()).ok()?
+    };
+    let expired = if let (Some(t), Some(commit)) = (&mut clock, v["commit"].as_bool()) {
+        c.settle(t, now, v["played"].as_u64().unwrap_or(0), commit)
+    } else {
+        false
+    };
+    let end = clock.as_ref().and_then(|t| c.deadline(t));
+    Some(json!({"clock":clock,"deadline":end,"expired":expired}))
+}
+fn main() {
+    for line in std::io::stdin().lines().map_while(Result::ok) {
+        println!(
+            "{}",
+            serde_json::from_str(&line)
+                .ok()
+                .and_then(process)
+                .unwrap_or(Value::Null)
+        )
+    }
+}

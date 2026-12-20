@@ -62,12 +62,13 @@ pub fn evaluate(body: &str) -> (u16, Value) {
             elapsed = Some(timer.elapsed().as_nanos() as u64)
         }
     }
+    let hash = pos.position_hash(&legal);
     if verdict.0 != "playing" {
         legal.clear()
     }
     let total = start.elapsed().as_nanos() as u64;
     (
         200,
-        json!({"protocol":1,"version":san.len(),"san":san,"fen":pos.fen(),"status":verdict.0,"claimable":verdict.1,"check":pos.in_check(),"sideToMove":if pos.black(){"black"}else{"white"},"legal":legal.into_iter().map(|m|m.uci()).collect::<Vec<_>>(),"engineNs":elapsed,"totalNs":total}),
+        json!({"protocol":1,"version":san.len(),"san":san,"fen":pos.fen(),"status":verdict.0,"claimable":verdict.1,"check":pos.in_check(),"in_check":pos.in_check(),"checked_king_square":pos.checked_square(),"position_hash":hash,"clock":null,"sideToMove":if pos.black(){"black"}else{"white"},"legal":legal.into_iter().map(|m|m.uci()).collect::<Vec<_>>(),"engineNs":elapsed,"totalNs":total}),
     )
 }
