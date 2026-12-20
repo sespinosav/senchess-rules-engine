@@ -106,6 +106,9 @@ function draw() {
         else squares[files[f++] + (8 - i)] = c;
       }
     });
+  const origin = pending.slice(0, 2),
+    destination = pending.slice(2, 4);
+  const shadow = squares[origin];
   if (pending) preview(squares, pending);
   const turn = game.sideToMove === "white" ? "White" : "Black";
   $("turn").textContent = titles[game.status] || turn + " to move";
@@ -145,6 +148,8 @@ function draw() {
       "square" +
       (((i % 8) + (i >> 3)) % 2 ? " dark" : "") +
       ((pending || moves.at(-1))?.includes(s) ? " last" : "") +
+      (pending && s === origin ? " departing" : "") +
+      (pending && s === destination ? " arriving" : "") +
       (!pending && selected === s ? " selected" : "") +
       (target ? (ch ? " target capture" : " target") : "") +
       (!pending &&
@@ -157,10 +162,12 @@ function draw() {
       "aria-label",
       s +
         (ch ? " " + color(ch) + " " + names[ch.toLowerCase()] : " empty") +
-        (target ? " legal destination" : ""),
+        (target ? " legal destination" : "") +
+        (node.classList.contains("danger") ? " in check" : ""),
     );
     node.setAttribute("aria-pressed", String(!pending && s === selected));
     if (ch) paint(node, ch);
+    if (shadow && s === origin) paint(node, shadow);
     if (n % 8 === 0)
       node.insertAdjacentHTML("beforeend", "<small>" + s[1] + "</small>");
     if (n >= 56)
@@ -304,13 +311,43 @@ function controls() {
     }[g.mode] +
     " · " +
     (g.clock ? g.time_control.type.replaceAll("_", " ") : "Untimed");
+  const tc = g.time_control;
+  function clockText(config) {
+    if (tc.type !== "fischer") return tc.type.replaceAll("_", " ");
+    return (
+      (config.initial_ms % 60000 === 0
+        ? config.initial_ms / 60000
+        : fmtClock(config.initial_ms)) +
+      " + " +
+      (config.increment_ms || 0) / 1000
+    );
+  }
+  const left = clockText(tc.white_config),
+    right = clockText(tc.black_config);
+  $("clockLabel").textContent = g.clock
+    ? left === right
+      ? left
+      : "Custom"
+    : "Untimed";
+  $("clockSetup").title = g.clock
+    ? "White " + left + " · Black " + right
+    : "Start with a clock";
+  for (const c of ["white", "black"]) {
+    const el = $(c + "Time");
+    el.parentElement.title = c + " · " + clockText(tc[c + "_config"]);
+  }
   $("share").hidden = !waiting || !invite;
   $("clocks").hidden = !g.clock;
   $("resign").hidden = done || waiting || g.mode === "free_play";
   $("offer").hidden = !pvp || done || waiting || !!g.draw_offer;
   $("accept").hidden = $("decline").hidden =
     !g.draw_offer || g.draw_offer.offered_by === mine;
-  $("claim").hidden = done || !b.claimable.length || !can;
+  $("accept").disabled = b.ply < 2;
+  $("claim").hidden =
+    done ||
+    waiting ||
+    (!b.claimable.length && !Object.keys(b.claim_moves || {}).length) ||
+    !can;
   $("undo").disabled =
     done || !!g.clock || g.mode !== "free_play" || !moves.length;
   draw();
@@ -343,6 +380,9 @@ function controls() {
   tick();
 }
 function apply(data, ms) {
+  const previous = room;
+  if ($("drawClaim").open && data.game.board.ply !== room?.board.ply)
+    $("drawClaim").close();
   room = data.game;
   const b = room.board;
   anchor = data.server_time - performance.now();
@@ -371,6 +411,15 @@ function apply(data, ms) {
   $("connection").textContent = "Engine online";
   $("connection").className = "live";
   controls();
+  if (previous?.game_id === room.game_id) {
+    if (b.ply > previous.board.ply) feedback.confirm(b, isOver(room));
+    else if (!isOver(previous) && isOver(room)) feedback.play("end");
+  }
+  if (data.claim_rejected)
+    $("hint").textContent =
+      "Claim rejected. Opponent received " +
+      data.penalty_ms / 1000 +
+      " seconds.";
 }
 const explanation = {
   INVALID_INITIAL_FEN:
@@ -408,6 +457,7 @@ async function command(q) {
     if (q.uci) {
       pending = q.uci;
       draw();
+      feedback.travel(q.uci, flipped);
     }
     const data = await response;
     if (["game.create", "game.join"].includes(q.type)) {
@@ -428,6 +478,7 @@ async function command(q) {
     apply(data, q.uci ? performance.now() - then : null);
     if (["game.create", "game.join"].includes(q.type)) connect();
   } catch (err) {
+    if (pending) feedback.play("error");
     pending = "";
     if (room) controls();
     const msg =
@@ -605,9 +656,60 @@ for (const [button, name] of Object.entries({
   offer: "offer_draw",
   accept: "accept_draw",
   decline: "decline_draw",
-  claim: "claim_draw",
 }))
   $(button).onclick = () => action(name);
+$("claim").onclick = () => {
+  if (busy) return;
+  const b = room.board;
+  const box = $("claimOptions");
+  box.replaceChildren();
+  for (const [uci, reasons] of [
+    ["", b.claimable],
+    ...Object.entries(b.claim_moves || {}),
+  ]) {
+    if (!reasons.length) continue;
+    const btn = document.createElement("button");
+    btn.textContent =
+      (uci ? "Declare " + uci : "Current position") +
+      " · " +
+      reasons
+        .map((r) => (r === "threefold" ? "Threefold repetition" : "50 moves"))
+        .join(" / ");
+    const q = payload("game.action", {
+      action: "claim_draw",
+      ply: b.ply,
+      intended_uci: uci || undefined,
+    });
+    btn.onclick = () => {
+      $("drawClaim").close();
+      command(q);
+    };
+    box.append(btn);
+  }
+  $("drawClaim").showModal();
+};
+$("clockSetup").onclick = () => {
+  if (busy) return;
+  settings(
+    room && !isOver(room) && (moves.length || room.is_custom_fen)
+      ? game.fen
+      : undefined,
+  );
+  $("clockType").focus();
+};
+for (const btn of $("presets").children)
+  btn.onclick = () => {
+    const seconds = Number(btn.dataset.clock);
+    $("clockType").value =
+      seconds === 0
+        ? "unlimited"
+        : seconds === 600
+          ? "sudden_death"
+          : "fischer";
+    $("clockType").onchange();
+    if (seconds) $("winitial_ms").value = seconds;
+    if ($("wincrement_ms")) $("wincrement_ms").value = seconds === 180 ? 2 : 3;
+  };
 $("new").onclick = () => settings();
 function settings(fen) {
   custom = fen;
@@ -850,6 +952,11 @@ $("customize").onclick = () => {
     readFen(custom);
   } else $("standard").click();
   $("startAs").value = "settings";
+};
+$("pasteFen").onclick = () => {
+  $("input").focus();
+  $("input").select();
+  $("input").scrollIntoView({ block: "center" });
 };
 $("position").onclick = () => {
   editorFocus = 0;

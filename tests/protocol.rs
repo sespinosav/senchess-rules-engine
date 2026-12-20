@@ -1,4 +1,4 @@
-use senchess_engine::*;
+use sanchess_rules_engine::*;
 use serde_json::{Value, json};
 fn run(mut request: Value) -> Value {
     request["protocol"] = json!(1);
@@ -110,7 +110,7 @@ fn undo_snapshots() {
 
 #[test]
 fn rules_only_advance_on_explicit_moves() {
-    use senchess_engine::evaluate;
+    use sanchess_rules_engine::evaluate;
     let (_, start) = evaluate(r#"{"protocol":1}"#);
     let (_, repeated) = evaluate(r#"{"protocol":1}"#);
     assert_eq!(start["version"], 0);

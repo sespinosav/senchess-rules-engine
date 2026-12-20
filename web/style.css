@@ -736,3 +736,184 @@ pre {
     width: min(100%, 42vh);
   }
 }
+.preferences,
+#presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.preferences button,
+#presets button {
+  min-height: 40px;
+  font-size: 14px;
+  padding: 0 11px;
+  gap: 7px;
+}
+#clockSetup {
+  flex: 1;
+  justify-content: flex-start;
+  color: var(--gold);
+  background: #162943;
+  border-color: #52657c;
+}
+#clockSetup:hover {
+  background: #223955;
+}
+#clockLabel {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--white);
+  text-transform: capitalize;
+}
+#sound {
+  min-width: 115px;
+}
+#sound[aria-pressed="true"] .mute,
+#sound[aria-pressed="false"] .waves {
+  display: none;
+}
+#sound[aria-pressed="false"] {
+  color: var(--muted);
+}
+#presets {
+  flex-wrap: wrap;
+}
+#presets button {
+  flex: 1;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--gold);
+}
+#claimOptions {
+  display: grid;
+  gap: 7px;
+  margin: 15px 0;
+}
+#claimOptions button {
+  justify-content: flex-start;
+  text-align: left;
+}
+#board .square.departing {
+  background: #b4b6b5;
+  box-shadow: inset 0 0 0 2px #63677566;
+}
+#board .square.departing svg {
+  filter: grayscale(1);
+  opacity: 0.27;
+}
+#board .square.arriving {
+  background: #ffd578;
+  z-index: 1;
+  box-shadow: inset 0 0 0 3px #b77b21;
+}
+#board .arriving svg {
+  filter: grayscale(1);
+  opacity: 0.66;
+}
+#board .danger {
+  background: radial-gradient(circle, #ff9273 8%, #e34139 64%, #962634);
+  box-shadow: inset 0 0 0 3px #a4202a;
+  color: white;
+}
+#board .danger:before {
+  content: "!";
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  z-index: 1;
+  background: #831623;
+  color: white;
+  border-radius: 50%;
+  font: 700 max(11px, 2cqw) / 1.35 DM;
+  width: 1.35em;
+}
+#clocks .active {
+  background: #2b3040;
+  box-shadow: inset 3px 0 var(--gold);
+}
+#roomActions:has(button:not([hidden])) {
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #board .danger {
+    animation: checkGlow 0.58s ease-out 2 alternate;
+  }
+  #board .departing svg {
+    animation: ghost 0.18s ease-out;
+  }
+  #board .arriving {
+    animation: waiting 0.85s ease-in-out infinite alternate;
+  }
+  @keyframes ghost {
+    from {
+      opacity: 0.6;
+    }
+    to {
+      opacity: 0.27;
+    }
+  }
+  @keyframes waiting {
+    to {
+      background: #ffeaab;
+    }
+  }
+  @keyframes checkGlow {
+    from {
+      box-shadow: inset 0 0 0 3px #a4202a;
+    }
+    to {
+      box-shadow:
+        inset 0 0 22px 5px #760017,
+        inset 0 0 0 3px #ffb695;
+    }
+  }
+}
+@media (max-width: 850px) {
+  .preferences {
+    margin-bottom: 8px;
+  }
+  .preferences button {
+    min-height: 38px;
+    font-size: 13px;
+  }
+  #clockLabel {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .preferences button {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  #sound {
+    min-width: 92px;
+  }
+  #connection {
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+#pasteFen {
+  min-height: 36px;
+  color: var(--gold);
+  font-size: 14px;
+}
+#fen #input {
+  scroll-margin-block: 80px;
+}
+#fen #input:focus-visible {
+  outline-offset: 1px;
+}
+#clockLabel {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 380px) {
+  #pasteFen {
+    padding: 0 7px;
+  }
+  #fen h2 {
+    font-size: 22px;
+  }
+}

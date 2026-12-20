@@ -205,3 +205,20 @@ impl Control {
         false
     }
 }
+
+impl Control {
+    /// Articles 9.5.3 and A.3. The service classifies conventional timed
+    /// games by the initial allotment plus sixty increments per side.
+    pub fn claim_penalty_ms(&self, white: bool) -> u64 {
+        let c = self.config(white);
+        match self.kind {
+            Mode::Unlimited => 0,
+            Mode::Fischer | Mode::SuddenDeath | Mode::Bronstein | Mode::SimpleDelay
+                if c.initial_ms + 60 * c.increment_ms < 3_600_000 =>
+            {
+                60_000
+            }
+            _ => 120_000,
+        }
+    }
+}

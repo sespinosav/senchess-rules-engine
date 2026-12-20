@@ -7,6 +7,7 @@
     "response": {
       "check": false,
       "checked_king_square": null,
+      "claim_moves": {},
       "claimable": [],
       "clock": null,
       "engineNs": null,
@@ -39,7 +40,7 @@
       "san": [],
       "sideToMove": "white",
       "status": "playing",
-      "totalNs": 10617,
+      "totalNs": 14772,
       "version": 0
     }
   },
@@ -56,9 +57,10 @@
     "response": {
       "check": false,
       "checked_king_square": null,
+      "claim_moves": {},
       "claimable": [],
       "clock": null,
-      "engineNs": 1330,
+      "engineNs": 1184,
       "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
       "in_check": false,
       "legal": [
@@ -101,7 +103,7 @@
       ],
       "sideToMove": "black",
       "status": "playing",
-      "totalNs": 31040,
+      "totalNs": 29770,
       "version": 3
     }
   },
@@ -121,7 +123,7 @@
       "in_check": null,
       "checked_king_square": null,
       "clock": null,
-      "server_time": 1797791601929
+      "server_time": 1797793580638
     }
   },
   {
@@ -134,26 +136,26 @@
     "response": {
       "type": "game.created",
       "game": {
-        "game_id": "gm_3b175bb7-8037-4b7a-93b7-4afd65457377",
+        "game_id": "gm_80e8931d-21cb-4d04-813f-6973ef0b6d8c",
         "mode": "free_play",
         "rated": false,
         "status": "IN_PROGRESS",
-        "created_at": 1797791602382,
-        "updated_at": 1797791602382,
-        "started_at": 1797791602382,
+        "created_at": 1797793581074,
+        "updated_at": 1797793581074,
+        "started_at": 1797793581074,
         "ended_at": null,
         "initial_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
         "is_custom_fen": false,
         "players": {
           "white": {
-            "actor_id": "gst_d2ec99f2-5006-456d-9288-6cd20ae1dd59",
+            "actor_id": "gst_ad9fbaa1-a2aa-4db6-be2b-d24913bad54a",
             "type": "human",
             "connected": true,
             "rating": null,
             "engine_profile": null
           },
           "black": {
-            "actor_id": "gst_d2ec99f2-5006-456d-9288-6cd20ae1dd59",
+            "actor_id": "gst_ad9fbaa1-a2aa-4db6-be2b-d24913bad54a",
             "type": "human",
             "connected": true,
             "rating": null,
@@ -195,7 +197,8 @@
             "g1f3",
             "g1h3"
           ],
-          "claimable": []
+          "claimable": [],
+          "claim_moves": {}
         },
         "time_control": {
           "type": "unlimited",
@@ -210,8 +213,8 @@
           "reason": null
         }
       },
-      "server_time": 1797791602382,
-      "actor_id": "gst_d2ec99f2-5006-456d-9288-6cd20ae1dd59",
+      "server_time": 1797793581074,
+      "actor_id": "gst_ad9fbaa1-a2aa-4db6-be2b-d24913bad54a",
       "token": "<private>"
     }
   },
@@ -221,34 +224,34 @@
       "type": "move.submit",
       "uci": "e2e4",
       "ply": 0,
-      "actor_id": "gst_d2ec99f2-5006-456d-9288-6cd20ae1dd59",
+      "actor_id": "gst_ad9fbaa1-a2aa-4db6-be2b-d24913bad54a",
       "token": "<private>",
-      "game_id": "gm_3b175bb7-8037-4b7a-93b7-4afd65457377"
+      "game_id": "gm_80e8931d-21cb-4d04-813f-6973ef0b6d8c"
     },
     "http": 200,
     "response": {
       "type": "move.accepted",
       "game": {
-        "game_id": "gm_3b175bb7-8037-4b7a-93b7-4afd65457377",
+        "game_id": "gm_80e8931d-21cb-4d04-813f-6973ef0b6d8c",
         "mode": "free_play",
         "rated": false,
         "status": "IN_PROGRESS",
-        "created_at": 1797791602382,
-        "updated_at": 1797791602813,
-        "started_at": 1797791602382,
+        "created_at": 1797793581074,
+        "updated_at": 1797793581512,
+        "started_at": 1797793581074,
         "ended_at": null,
         "initial_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
         "is_custom_fen": false,
         "players": {
           "white": {
-            "actor_id": "gst_d2ec99f2-5006-456d-9288-6cd20ae1dd59",
+            "actor_id": "gst_ad9fbaa1-a2aa-4db6-be2b-d24913bad54a",
             "type": "human",
             "connected": true,
             "rating": null,
             "engine_profile": null
           },
           "black": {
-            "actor_id": "gst_d2ec99f2-5006-456d-9288-6cd20ae1dd59",
+            "actor_id": "gst_ad9fbaa1-a2aa-4db6-be2b-d24913bad54a",
             "type": "human",
             "connected": true,
             "rating": null,
@@ -295,7 +298,8 @@
             "g8f6",
             "g8h6"
           ],
-          "claimable": []
+          "claimable": [],
+          "claim_moves": {}
         },
         "time_control": {
           "type": "unlimited",
@@ -309,11 +313,11 @@
             "ply": 1,
             "uci": "e2e4",
             "san": "e4",
-            "elapsed_ms": 431,
-            "server_received_at": 1797791602813,
+            "elapsed_ms": 438,
+            "server_received_at": 1797793581512,
             "is_engine": false,
             "eval_cp": null,
-            "engine_ns": 3470
+            "engine_ns": 3939
           }
         ],
         "result": {
@@ -321,7 +325,7 @@
           "reason": null
         }
       },
-      "server_time": 1797791602813,
+      "server_time": 1797793581512,
       "san": "e4",
       "clock": null,
       "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
@@ -358,21 +362,21 @@
       "type": "move.submit",
       "uci": "e2e4",
       "ply": 0,
-      "actor_id": "gst_d2ec99f2-5006-456d-9288-6cd20ae1dd59",
+      "actor_id": "gst_ad9fbaa1-a2aa-4db6-be2b-d24913bad54a",
       "token": "<private>",
-      "game_id": "gm_3b175bb7-8037-4b7a-93b7-4afd65457377"
+      "game_id": "gm_80e8931d-21cb-4d04-813f-6973ef0b6d8c"
     },
     "http": 409,
     "response": {
       "type": "error",
       "code": "STALE_PLY",
-      "game_id": "gm_3b175bb7-8037-4b7a-93b7-4afd65457377",
+      "game_id": "gm_80e8931d-21cb-4d04-813f-6973ef0b6d8c",
       "sync_fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
       "ply": 1,
       "in_check": false,
       "checked_king_square": null,
       "clock": null,
-      "server_time": 1797791603190
+      "server_time": 1797793581921
     }
   },
   {
@@ -393,26 +397,26 @@
     "response": {
       "type": "game.created",
       "game": {
-        "game_id": "gm_ca24e326-3144-432f-9c94-8ec88ccf74b2",
+        "game_id": "gm_a8bfc2ab-eca8-4d60-a165-b5440e47a27e",
         "mode": "free_play",
         "rated": false,
         "status": "IN_PROGRESS",
-        "created_at": 1797791604014,
-        "updated_at": 1797791604014,
-        "started_at": 1797791604014,
+        "created_at": 1797793582779,
+        "updated_at": 1797793582779,
+        "started_at": 1797793582779,
         "ended_at": null,
         "initial_fen": "r1bq3k/pp4pp/8/3pN3/3P4/8/PP3PPP/R2Q2K1 w - - 0 1",
         "is_custom_fen": true,
         "players": {
           "white": {
-            "actor_id": "gst_ed846df3-d431-44f6-8ffc-328481b79678",
+            "actor_id": "gst_df06fc47-a2f1-4403-95c3-c31027d6fdb1",
             "type": "human",
             "connected": true,
             "rating": null,
             "engine_profile": null
           },
           "black": {
-            "actor_id": "gst_ed846df3-d431-44f6-8ffc-328481b79678",
+            "actor_id": "gst_df06fc47-a2f1-4403-95c3-c31027d6fdb1",
             "type": "human",
             "connected": true,
             "rating": null,
@@ -469,7 +473,8 @@
             "g1f1",
             "g1h1"
           ],
-          "claimable": []
+          "claimable": [],
+          "claim_moves": {}
         },
         "time_control": {
           "type": "fischer",
@@ -487,7 +492,7 @@
           "black_byoyomi_periods": 0,
           "black_ms": 300000,
           "black_stage": 0,
-          "last_move_at": 1797791604014,
+          "last_move_at": 1797793582779,
           "running_for": "w",
           "white_byoyomi_periods": 0,
           "white_ms": 300000,
@@ -500,8 +505,8 @@
           "reason": null
         }
       },
-      "server_time": 1797791604014,
-      "actor_id": "gst_ed846df3-d431-44f6-8ffc-328481b79678",
+      "server_time": 1797793582779,
+      "actor_id": "gst_df06fc47-a2f1-4403-95c3-c31027d6fdb1",
       "token": "<private>"
     }
   },
@@ -511,34 +516,34 @@
       "type": "move.submit",
       "uci": "e5f7",
       "ply": 0,
-      "actor_id": "gst_ed846df3-d431-44f6-8ffc-328481b79678",
+      "actor_id": "gst_df06fc47-a2f1-4403-95c3-c31027d6fdb1",
       "token": "<private>",
-      "game_id": "gm_ca24e326-3144-432f-9c94-8ec88ccf74b2"
+      "game_id": "gm_a8bfc2ab-eca8-4d60-a165-b5440e47a27e"
     },
     "http": 200,
     "response": {
       "type": "move.accepted",
       "game": {
-        "game_id": "gm_ca24e326-3144-432f-9c94-8ec88ccf74b2",
+        "game_id": "gm_a8bfc2ab-eca8-4d60-a165-b5440e47a27e",
         "mode": "free_play",
         "rated": false,
         "status": "IN_PROGRESS",
-        "created_at": 1797791604014,
-        "updated_at": 1797791604407,
-        "started_at": 1797791604014,
+        "created_at": 1797793582779,
+        "updated_at": 1797793583275,
+        "started_at": 1797793582779,
         "ended_at": null,
         "initial_fen": "r1bq3k/pp4pp/8/3pN3/3P4/8/PP3PPP/R2Q2K1 w - - 0 1",
         "is_custom_fen": true,
         "players": {
           "white": {
-            "actor_id": "gst_ed846df3-d431-44f6-8ffc-328481b79678",
+            "actor_id": "gst_df06fc47-a2f1-4403-95c3-c31027d6fdb1",
             "type": "human",
             "connected": true,
             "rating": null,
             "engine_profile": null
           },
           "black": {
-            "actor_id": "gst_ed846df3-d431-44f6-8ffc-328481b79678",
+            "actor_id": "gst_df06fc47-a2f1-4403-95c3-c31027d6fdb1",
             "type": "human",
             "connected": true,
             "rating": null,
@@ -566,7 +571,8 @@
           "legal_moves": [
             "h8g8"
           ],
-          "claimable": []
+          "claimable": [],
+          "claim_moves": {}
         },
         "time_control": {
           "type": "fischer",
@@ -584,10 +590,10 @@
           "black_byoyomi_periods": 0,
           "black_ms": 300000,
           "black_stage": 0,
-          "last_move_at": 1797791604407,
+          "last_move_at": 1797793583275,
           "running_for": "b",
           "white_byoyomi_periods": 0,
-          "white_ms": 301607,
+          "white_ms": 301504,
           "white_stage": 0
         },
         "draw_offer": null,
@@ -596,11 +602,11 @@
             "ply": 1,
             "uci": "e5f7",
             "san": "Nf7+",
-            "elapsed_ms": 393,
-            "server_received_at": 1797791604407,
+            "elapsed_ms": 496,
+            "server_received_at": 1797793583275,
             "is_engine": false,
             "eval_cp": null,
-            "engine_ns": 3555
+            "engine_ns": 9706
           }
         ],
         "result": {
@@ -608,17 +614,17 @@
           "reason": null
         }
       },
-      "server_time": 1797791604407,
+      "server_time": 1797793583275,
       "san": "Nf7+",
       "clock": {
         "active_delay_remaining_ms": 0,
         "black_byoyomi_periods": 0,
         "black_ms": 300000,
         "black_stage": 0,
-        "last_move_at": 1797791604407,
+        "last_move_at": 1797793583275,
         "running_for": "b",
         "white_byoyomi_periods": 0,
-        "white_ms": 301607,
+        "white_ms": 301504,
         "white_stage": 0
       },
       "fen": "r1bq3k/pp3Npp/8/3p4/3P4/8/PP3PPP/R2Q2K1 b - - 1 1",
@@ -636,15 +642,15 @@
       "type": "move.submit",
       "uci": "e5f7",
       "ply": 0,
-      "actor_id": "gst_ed846df3-d431-44f6-8ffc-328481b79678",
+      "actor_id": "gst_df06fc47-a2f1-4403-95c3-c31027d6fdb1",
       "token": "<private>",
-      "game_id": "gm_ca24e326-3144-432f-9c94-8ec88ccf74b2"
+      "game_id": "gm_a8bfc2ab-eca8-4d60-a165-b5440e47a27e"
     },
     "http": 409,
     "response": {
       "type": "error",
       "code": "STALE_PLY",
-      "game_id": "gm_ca24e326-3144-432f-9c94-8ec88ccf74b2",
+      "game_id": "gm_a8bfc2ab-eca8-4d60-a165-b5440e47a27e",
       "sync_fen": "r1bq3k/pp3Npp/8/3p4/3P4/8/PP3PPP/R2Q2K1 b - - 1 1",
       "ply": 1,
       "in_check": true,
@@ -654,13 +660,13 @@
         "black_byoyomi_periods": 0,
         "black_ms": 300000,
         "black_stage": 0,
-        "last_move_at": 1797791604407,
+        "last_move_at": 1797793583275,
         "running_for": "b",
         "white_byoyomi_periods": 0,
-        "white_ms": 301607,
+        "white_ms": 301504,
         "white_stage": 0
       },
-      "server_time": 1797791604968
+      "server_time": 1797793583673
     }
   }
 ]

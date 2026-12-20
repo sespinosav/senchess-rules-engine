@@ -1,6 +1,6 @@
 [package]
-name = "senchess-engine"
-version = "0.3.0"
+name = "sanchess-rules-engine"
+version = "0.4.0"
 edition = "2024"
 publish = false
 
@@ -9,7 +9,7 @@ default = ["gateway"]
 gateway = ["dep:lambda_runtime", "dep:tokio", "dep:base64"]
 
 [[bin]]
-name = "senchess-engine"
+name = "sanchess-rules-engine"
 path = "src/main.rs"
 required-features = ["gateway"]
 

@@ -123,6 +123,8 @@ def run():
             json.dumps(dict(protocol=1, type="move.submit", **w, ply=0, uci="e2e4"))
         )
         assert json.loads(ws.recv(timeout=10))["type"] == "move.accepted"
+        assert post("move.submit", **b, ply=1, uci="c7c5")["type"] == "move.accepted"
+        assert json.loads(ws.recv(timeout=10))["type"] == "move.accepted"
         assert post("game.action", **b, action="offer_draw")["type"] == "draw.offered"
         assert json.loads(ws.recv(timeout=10))["type"] == "draw.offered"
         assert (

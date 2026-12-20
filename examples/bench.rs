@@ -1,4 +1,4 @@
-use senchess_engine::{Position, START};
+use sanchess_rules_engine::{Position, START};
 use std::{hint::black_box, time::Instant};
 fn main() {
     for (fen, depth, expected) in [

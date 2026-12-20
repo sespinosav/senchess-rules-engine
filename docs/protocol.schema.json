@@ -589,6 +589,22 @@
             "pattern": "^[0-9a-f]{16}$"
           }
         },
+        "claim_moves": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "threefold",
+                "fiftyMove"
+              ]
+            }
+          }
+        },
         "claimable": {
           "type": "array",
           "items": {
@@ -611,6 +627,7 @@
         "moves_uci",
         "moves_san",
         "position_hashes",
+        "claim_moves",
         "claimable"
       ],
       "additionalProperties": false
@@ -644,6 +661,7 @@
                 "threefold_repetition",
                 "fifty_move_rule",
                 "insufficient_material",
+                "dead_position",
                 "abandonment",
                 "abort",
                 "analysis_closed",
@@ -819,8 +837,15 @@
                   "minimum": 0
                 },
                 "expires_at": {
-                  "type": "integer",
-                  "minimum": 0
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -918,6 +943,10 @@
           }
         },
         "idle": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "penalized_ply": {
           "type": "integer",
           "minimum": 0
         }
@@ -1137,6 +1166,14 @@
         "type": {
           "const": "game.action"
         },
+        "intended_uci": {
+          "type": "string",
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+        },
+        "ply": {
+          "type": "integer",
+          "minimum": 0
+        },
         "action": {
           "enum": [
             "resign",
@@ -1158,7 +1195,44 @@
         "type",
         "action"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "intended_uci"
+            ]
+          },
+          "then": {
+            "required": [
+              "ply"
+            ]
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "ply"
+                ]
+              },
+              {
+                "required": [
+                  "intended_uci"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "const": "claim_draw"
+              }
+            }
+          }
+        }
+      ]
     },
     "Sync": {
       "type": "object",
@@ -1245,6 +1319,13 @@
         },
         "telemetry_omitted": {
           "type": "boolean"
+        },
+        "claim_rejected": {
+          "type": "boolean"
+        },
+        "penalty_ms": {
+          "type": "integer",
+          "minimum": 0
         },
         "san": {
           "type": "string"
@@ -1484,6 +1565,22 @@
           "type": "integer",
           "minimum": 0
         },
+        "claim_moves": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "threefold",
+                "fiftyMove"
+              ]
+            }
+          }
+        },
         "claimable": {
           "type": "array",
           "items": {
@@ -1499,6 +1596,7 @@
             "checkmate",
             "stalemate",
             "insufficient",
+            "deadPosition",
             "fivefold",
             "seventyFive"
           ]
@@ -1518,6 +1616,7 @@
         "san",
         "engineNs",
         "totalNs",
+        "claim_moves",
         "claimable",
         "status"
       ],
@@ -1646,6 +1745,7 @@
                 "threefold_repetition",
                 "fifty_move_rule",
                 "insufficient_material",
+                "dead_position",
                 "abandonment",
                 "abort",
                 "analysis_closed",

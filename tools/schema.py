@@ -50,7 +50,7 @@ square = nullable(pattern("^[a-h][1-8]$"))
 mode = enum("pvp pve free_play")
 reason = nullable(
     enum(
-        "checkmate stalemate timeout resignation draw_agreement threefold_repetition fifty_move_rule insufficient_material abandonment abort analysis_closed fivefold_repetition seventy_five_move_rule"
+        "checkmate stalemate timeout resignation draw_agreement threefold_repetition fifty_move_rule insufficient_material dead_position abandonment abort analysis_closed fivefold_repetition seventy_five_move_rule"
     )
 )
 stage = obj(dict(moves=nullable(n), initial_ms=n, increment_ms=n), "increment_ms")
@@ -114,6 +114,11 @@ defs["Board"] = obj(
         moves_uci=arr(uci),
         moves_san=arr(s),
         position_hashes=arr(pattern("^[0-9a-f]{16}$")),
+        claim_moves={
+            "type": "object",
+            "propertyNames": uci,
+            "additionalProperties": arr(enum("threefold fiftyMove")),
+        },
         claimable=arr(enum("threefold fiftyMove"))
     )
 )
@@ -147,7 +152,9 @@ defs["Game"] = obj(
         board=ref("Board"),
         time_control=ref("Control"),
         clock=ref("Clock"),
-        draw_offer=nullable(obj(dict(offered_by=seat, offered_at_ply=n, expires_at=n))),
+        draw_offer=nullable(
+            obj(dict(offered_by=seat, offered_at_ply=n, expires_at=nullable(n)))
+        ),
         move_telemetry=arr(ref("Telemetry")),
         result=ref("Result"),
     )
@@ -161,7 +168,9 @@ defs["HotRecord"] = obj(
         peers={"type": "object", "additionalProperties": s},
         offline={"type": "object", "additionalProperties": n},
         idle=n,
-    )
+        penalized_ply=n,
+    ),
+    "penalized_ply",
 )
 auth = dict(protocol=val(1), actor_id=actor, token=s)
 room = dict(**auth, game_id=gid)
@@ -190,11 +199,21 @@ defs["Action"] = obj(
     dict(
         **room,
         type=val("game.action"),
+        intended_uci=uci,
+        ply=n,
         action=enum(
             "resign offer_draw accept_draw decline_draw abort takeback_request close_analysis claim_draw"
         )
-    )
+    ),
+    "intended_uci ply",
 )
+defs["Action"]["allOf"] = [
+    {"if": {"required": ["intended_uci"]}, "then": {"required": ["ply"]}},
+    {
+        "if": {"anyOf": [{"required": ["ply"]}, {"required": ["intended_uci"]}]},
+        "then": {"properties": {"action": val("claim_draw")}},
+    },
+]
 defs["Sync"] = obj(dict(**room, type=val("sync.request")))
 defs["Ingress"] = dict(
     oneOf=[ref(k) for k in "Practice Create Join Move Action Sync".split()]
@@ -210,11 +229,13 @@ defs["Success"] = obj(
         token=s,
         invite=s,
         telemetry_omitted=b,
+        claim_rejected=b,
+        penalty_ms=n,
         san=s,
         clock=ref("Clock"),
         **position
     ),
-    "actor_id token invite telemetry_omitted san clock fen ply in_check checked_king_square legal_moves",
+    "actor_id token invite telemetry_omitted claim_rejected penalty_ms san clock fen ply in_check checked_king_square legal_moves",
 )
 defs["Rejection"] = obj(
     dict(
@@ -253,8 +274,15 @@ defs["PracticeState"] = obj(
         san=arr(s),
         engineNs=nullable(n),
         totalNs=n,
+        claim_moves={
+            "type": "object",
+            "propertyNames": uci,
+            "additionalProperties": arr(enum("threefold fiftyMove")),
+        },
         claimable=arr(enum("threefold fiftyMove")),
-        status=enum("playing checkmate stalemate insufficient fivefold seventyFive"),
+        status=enum(
+            "playing checkmate stalemate insufficient deadPosition fivefold seventyFive"
+        ),
     )
 )
 defs["Response"] = dict(

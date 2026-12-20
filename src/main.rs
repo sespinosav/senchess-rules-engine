@@ -23,7 +23,7 @@ fn route(e: &Value) -> Value {
         } else {
             raw
         };
-        let (code, result) = senchess_engine::evaluate(body);
+        let (code, result) = sanchess_rules_engine::evaluate(body);
         return response(
             if ws { 200 } else { code },
             "application/json",
@@ -59,6 +59,14 @@ fn route(e: &Value) -> Value {
                     false,
                 );
             }
+            "/feedback.js" => {
+                return response(
+                    200,
+                    "text/javascript; charset=utf-8",
+                    include_str!("../web/feedback.js").into(),
+                    false,
+                );
+            }
             "/app.js" => {
                 return response(
                     200,
@@ -79,8 +87,8 @@ fn route(e: &Value) -> Value {
             "/spectral.woff" => file!("spectral.woff", "font/woff"),
             "/sans.woff" => file!("sans.woff", "font/woff"),
             "/bold.woff" => file!("bold.woff", "font/woff"),
-            "/rey.webp" => file!("rey.webp", "image/webp"),
-            "/sello.png" => file!("sello.png", "image/png"),
+            "/king.webp" => file!("king.webp", "image/webp"),
+            "/mark.png" => file!("mark.png", "image/png"),
             _ => {}
         }
     }

@@ -84,6 +84,7 @@ def board(x, moves, hashes):
         checked_king_square=x["checked_king_square"],
         legal_moves=x["legal"],
         claimable=x["claimable"],
+        claim_moves=x["claim_moves"],
     )
 
 
@@ -242,7 +243,11 @@ def expire(r, now):
     if r["deadline"] is None and now >= r["idle"]:
         finish(r, now, "analysis_closed" if g["mode"] == "free_play" else "abort")
         return True
-    if g["draw_offer"] and now >= g["draw_offer"]["expires_at"]:
+    if (
+        g["draw_offer"]
+        and g["draw_offer"]["expires_at"] is not None
+        and now >= g["draw_offer"]["expires_at"]
+    ):
         g["draw_offer"] = None
         g["status"] = status(g)
         return True
@@ -301,18 +306,76 @@ def advance(r, q, now, color):
             engine_ns=x["engineNs"],
         )
     )
-    g["draw_offer"] = None
+    if g["draw_offer"] and g["draw_offer"]["offered_by"] != color:
+        g["draw_offer"] = None
     g["status"] = status(g)
     if x["status"] != "playing":
         why = dict(
             checkmate="checkmate",
             stalemate="stalemate",
             insufficient="insufficient_material",
+            deadPosition="dead_position",
             fivefold="fivefold_repetition",
             seventyFive="seventy_five_move_rule",
         )[x["status"]]
         finish(r, now, why, side[turn] if why == "checkmate" else "draw")
     return None
+
+
+def claim(r, q, now, color):
+    g = r["state"]
+    b = g["board"]
+    if not g["started_at"]:
+        return "GAME_NOT_ACTIVE", None
+    if b["turn"] != color:
+        return "OUT_OF_TURN", None
+    if "ply" in q and (type(q["ply"]) != int or q["ply"] != b["ply"]):
+        return "STALE_PLY", None
+    intended = q.get("intended_uci")
+    if "intended_uci" in q:
+        if "ply" not in q:
+            return "INVALID_ACTION", None
+        if not isinstance(intended, str) or intended not in b["legal_moves"]:
+            return "ILLEGAL_MOVE", None
+        reasons = b["claim_moves"].get(intended, [])
+    else:
+        reasons = b["claimable"]
+    if reasons:
+        finish(
+            r,
+            now,
+            "threefold_repetition" if "threefold" in reasons else "fifty_move_rule",
+            "draw",
+        )
+        return "game.ended", None
+    # Only an explicit, revision-bound claim has adverse effects. Do not
+    # penalize a duplicated current-position claim twice on the same ply.
+    if "ply" not in q or (not intended and r.get("penalized_ply") == b["ply"]):
+        return "INVALID_ACTION", None
+    penalty = 0
+    if g["clock"]:
+        t = rust(
+            dict(
+                time_control=g["time_control"],
+                now=now,
+                clock=g["clock"],
+                incorrect_claim=True,
+            )
+        )
+        penalty = t["penalty_ms"]
+        g["clock"] = t["clock"]
+    if g["mode"] != "free_play":
+        g["draw_offer"] = dict(
+            offered_by=color, offered_at_ply=b["ply"], expires_at=None
+        )
+        g["status"] = "DRAW_OFFERED"
+    if intended:
+        problem = advance(r, dict(uci=intended, ply=b["ply"]), now, color)
+        if problem:
+            return problem, None
+        return ("game.ended" if g["status"] in terminal else "move.accepted"), penalty
+    r["penalized_ply"] = b["ply"]
+    return "sync.state", penalty
 
 
 def action(r, q, now, color):
@@ -330,9 +393,7 @@ def action(r, q, now, color):
         finish(r, now, "resignation", decisive_result(g, opposite[color]))
     elif a == "offer_draw" and not offer and g["mode"] != "free_play":
         g.update(
-            draw_offer=dict(
-                offered_by=color, offered_at_ply=b["ply"], expires_at=now + 60000
-            ),
+            draw_offer=dict(offered_by=color, offered_at_ply=b["ply"], expires_at=None),
             status="DRAW_OFFERED",
         )
         return "draw.offered"
@@ -341,21 +402,12 @@ def action(r, q, now, color):
     ):
         g["draw_offer"] = None
         if a == "accept_draw":
+            if b["ply"] < 2:
+                return "INVALID_ACTION"
             finish(r, now, "draw_agreement", "draw")
         else:
             g["status"] = status(g)
             return "draw.declined"
-    elif a == "claim_draw" and b["claimable"] and b["turn"] == color:
-        finish(
-            r,
-            now,
-            (
-                "threefold_repetition"
-                if "threefold" in b["claimable"]
-                else "fifty_move_rule"
-            ),
-            "draw",
-        )
     elif (
         a == "takeback_request"
         and g["mode"] == "free_play"
@@ -366,6 +418,7 @@ def action(r, q, now, color):
         _, x = rust(dict(protocol=1, fen=g["initial_fen"], moves=moves))
         g["board"] = board(x, moves, b["position_hashes"][:-1])
         g["move_telemetry"].pop()
+        r.pop("penalized_ply", None)
         return "sync.state"
     else:
         return "INVALID_ACTION"
@@ -441,6 +494,7 @@ def handler(event, context):
     for _ in range(5):
         now, old = read(keys=[key])
         msg = "sync.state"
+        penalty = None
         extra = {}
         rej = None
         if kind == "game.create":
@@ -500,6 +554,15 @@ def handler(event, context):
                     body=dict(type="sync.state", game=g, server_time=now),
                     archive=g if kind == "tick" else None,
                 )
+            if "claim_moves" not in b:
+                code, state = rust(
+                    dict(protocol=1, fen=g["initial_fen"], moves=b["moves_uci"])
+                )
+                if code != 200:
+                    return error("GAME_NOT_ACTIVE", g, now)
+                b["claim_moves"] = state["claim_moves"]
+                if state["status"] == "deadPosition":
+                    finish(r, now, "dead_position", "draw")
             changed = expire(r, now)
             if g["status"] in terminal:
                 msg = "game.ended"
@@ -532,8 +595,13 @@ def handler(event, context):
                 if not changed:
                     return {}
             elif kind == "game.action":
-                msg = action(r, q, now, color)
-                if msg == "INVALID_ACTION":
+                if q.get("action") == "claim_draw":
+                    msg, penalty = claim(r, q, now, color)
+                elif "intended_uci" in q or "ply" in q:
+                    msg = "INVALID_ACTION"
+                else:
+                    msg = action(r, q, now, color)
+                if "." not in msg:
                     return error(msg, g, now)
             elif kind == "move.submit":
                 if not g["started_at"]:
@@ -558,7 +626,7 @@ def handler(event, context):
         g["updated_at"] = now
         closed = g["status"] in terminal
         due = [r["deadline"] or r["idle"], *r["offline"].values()]
-        if g["draw_offer"]:
+        if g["draw_offer"] and g["draw_offer"]["expires_at"] is not None:
             due.append(g["draw_offer"]["expires_at"])
         next_at = "closed" if closed else min(due)
         if not store(
@@ -574,8 +642,12 @@ def handler(event, context):
         ):
             continue
         body = dict(type=msg, game=g, server_time=now)
+        if penalty is not None:
+            body.update(claim_rejected=True, penalty_ms=penalty)
         if msg == "move.accepted" or (
-            msg == "game.ended" and kind == "move.submit" and not rej
+            msg == "game.ended"
+            and (kind == "move.submit" or penalty is not None)
+            and not rej
         ):
             b = g["board"]
             body.update(
@@ -606,7 +678,10 @@ def handler(event, context):
         if closed:
             packet["archive"] = g
         elif kind not in ["sync.request", "game.action"] or msg != "sync.state":
-            if r["deadline"] and kind in ["game.create", "game.join", "move.submit"]:
+            if r["deadline"] and (
+                kind in ["game.create", "game.join", "move.submit"]
+                or msg == "move.accepted"
+            ):
                 packet["timer"] = dict(game_id=gid, due=r["deadline"], now=now)
         return packet
     return error("STALE_PLY", g, now)

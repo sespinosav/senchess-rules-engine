@@ -66,9 +66,10 @@ pub fn evaluate(body: &str) -> (u16, Value) {
     if verdict.0 != "playing" {
         legal.clear()
     }
+    let claim_moves = pos.intended_claims(&legal, &history);
     let total = start.elapsed().as_nanos() as u64;
     (
         200,
-        json!({"protocol":1,"version":san.len(),"san":san,"fen":pos.fen(),"status":verdict.0,"claimable":verdict.1,"check":pos.in_check(),"in_check":pos.in_check(),"checked_king_square":pos.checked_square(),"position_hash":hash,"clock":null,"sideToMove":if pos.black(){"black"}else{"white"},"legal":legal.into_iter().map(|m|m.uci()).collect::<Vec<_>>(),"engineNs":elapsed,"totalNs":total}),
+        json!({"protocol":1,"version":san.len(),"san":san,"fen":pos.fen(),"status":verdict.0,"claimable":verdict.1,"claim_moves":claim_moves,"check":pos.in_check(),"in_check":pos.in_check(),"checked_king_square":pos.checked_square(),"position_hash":hash,"clock":null,"sideToMove":if pos.black(){"black"}else{"white"},"legal":legal.into_iter().map(|m|m.uci()).collect::<Vec<_>>(),"engineNs":elapsed,"totalNs":total}),
     )
 }

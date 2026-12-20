@@ -1,3 +1,6 @@
+#[path = "rules/dead.rs"]
+mod dead;
+pub use dead::Reachability;
 use std::fmt::Write;
 pub const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const PIECES: &[u8] = b"PNBRQKpnbrqk";
@@ -81,7 +84,7 @@ fn line(occ: u64, i: usize, k: usize) -> u64 {
     let o = occ & m;
     (o.wrapping_sub(bit(i)) ^ o.reverse_bits().wrapping_sub(bit(63 - i)).reverse_bits()) & m
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Position {
     bb: [u64; 12],
     side: usize,
@@ -616,6 +619,9 @@ impl Position {
         {
             return ("insufficient", vec![]);
         }
+        if self.proven_dead(legal) {
+            return ("deadPosition", vec![]);
+        }
         if self.half >= 150 {
             return ("seventyFive", vec![]);
         }
@@ -678,5 +684,49 @@ impl Position {
             }
         }
         format!("{z:016x}")
+    }
+}
+
+impl Position {
+    // An intended move is examined on a copy, without changing the game.
+    pub(crate) fn intended_claims(
+        &self,
+        legal: &[Move],
+        history: &[Self],
+    ) -> std::collections::BTreeMap<String, Vec<&'static str>> {
+        let mut claims = std::collections::BTreeMap::new();
+        let repetition = history.len() >= 8;
+        if self.half < 99 && !repetition {
+            return claims;
+        }
+        for &mv in legal {
+            if mv.piece == 0 || self.capture(mv) {
+                continue;
+            }
+            let next = self.next(mv);
+            let mut reasons = Vec::new();
+            if repetition && next.rights == self.rights {
+                // A reversible move can never set en passant rights.
+                let key = next.key(&[]);
+                if history
+                    .iter()
+                    .rev()
+                    .skip(1)
+                    .step_by(2)
+                    .filter(|pos| **pos == key)
+                    .nth(1)
+                    .is_some()
+                {
+                    reasons.push("threefold");
+                }
+            }
+            if next.half >= 100 {
+                reasons.push("fiftyMove");
+            }
+            if !reasons.is_empty() {
+                claims.insert(mv.uci(), reasons);
+            }
+        }
+        claims
     }
 }

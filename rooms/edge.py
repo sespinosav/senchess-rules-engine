@@ -167,7 +167,7 @@ def handler(e, ctx):
         "game.create": {"players", "initial_fen", "mode", "rated", "time_control"},
         "game.join": {"game_id", "invite"},
         "move.submit": {"game_id", "uci", "ply", "client_sent_at"},
-        "game.action": {"game_id", "action"},
+        "game.action": {"game_id", "action", "intended_uci", "ply"},
         "sync.request": {"game_id"},
     }
     kind = q["type"]

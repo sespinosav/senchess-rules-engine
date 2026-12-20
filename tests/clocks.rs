@@ -1,4 +1,4 @@
-use senchess_engine::clock::{Clock, Control};
+use sanchess_rules_engine::clock::{Clock, Control};
 use serde_json::{Value, json};
 
 fn timer(mode: &str, c: Value) -> (Control, Clock) {
@@ -76,4 +76,15 @@ fn reject_bad_clock() {
         let t: Control = serde_json::from_value(v).unwrap();
         assert!(t.start("w", 0).is_err())
     }
+}
+
+#[test]
+fn incorrect_draw_claim_penalties() {
+    let (fast, _) = timer("fischer", json!({"initial_ms":300000,"increment_ms":2000}));
+    let (standard, _) = timer(
+        "fischer",
+        json!({"initial_ms":1800000,"increment_ms":30000}),
+    );
+    assert_eq!(fast.claim_penalty_ms(true), 60_000);
+    assert_eq!(standard.claim_penalty_ms(true), 120_000);
 }
