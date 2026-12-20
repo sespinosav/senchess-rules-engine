@@ -325,13 +325,13 @@ label {
   border-bottom: 1px solid var(--edge);
   margin-top: 10px;
 }
-#moves {
+.journal #moves {
   flex: 1 0 65px;
   overflow: auto;
   height: 0;
   scrollbar-width: thin;
 }
-#moves:empty:after {
+.journal #moves:empty:after {
   display: block;
   content: "No moves yet";
   text-align: center;
@@ -339,7 +339,7 @@ label {
   padding-top: 22px;
   font-size: 14px;
 }
-#moves .row:last-child {
+.journal #moves .row:last-child {
   background: #ffffff08;
   color: var(--gold);
 }
@@ -444,7 +444,7 @@ textarea {
     grid-row: 7;
     margin: 10px 0;
   }
-  #moves {
+  .journal #moves {
     flex-basis: 160px;
   }
   header .wrap {
@@ -1154,7 +1154,7 @@ pre {
   .journal {
     min-height: 0;
   }
-  #moves {
+  .journal #moves {
     flex: 1 1 0;
   }
   .stats {
@@ -1403,5 +1403,39 @@ pre {
   }
   #reset:has(#different:checked) .setup section + section {
     padding-top: 4px;
+  }
+}
+
+header .source-link {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  fill: currentColor;
+  color: var(--gold);
+  border-radius: 8px;
+}
+header .source-link:hover,
+header .source-link:focus-visible {
+  background: #f5d59b20;
+}
+@media (max-width: 560px) {
+  header .wrap {
+    gap: 4px;
+    font-size: 0;
+  }
+  header .line {
+    display: none;
+  }
+  #connection {
+    font-size: 0;
+    gap: 0;
+    margin-left: 0;
+  }
+}
+@media (max-width: 355px) {
+  header strong {
+    font-size: 16px;
   }
 }
