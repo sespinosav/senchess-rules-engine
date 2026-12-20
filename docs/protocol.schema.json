@@ -561,6 +561,20 @@
             "b"
           ]
         },
+        "status": {
+          "enum": [
+            "playing",
+            "checkmate",
+            "stalemate",
+            "insufficient",
+            "fivefold",
+            "seventyFive",
+            "deadPosition"
+          ]
+        },
+        "is_checkmate": {
+          "type": "boolean"
+        },
         "fullmove_number": {
           "type": "integer",
           "minimum": 0
@@ -756,9 +770,34 @@
             "WAITING_FOR_OPPONENT",
             "IN_PROGRESS",
             "DRAW_OFFERED",
+            "REVIEW",
             "FINISHED",
             "ABORTED"
           ]
+        },
+        "creator_color": {
+          "enum": [
+            "white",
+            "black"
+          ]
+        },
+        "finalized": {
+          "type": "boolean"
+        },
+        "finalized_at": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
         },
         "created_at": {
           "type": "integer",
@@ -897,6 +936,15 @@
         "state": {
           "$ref": "#/$defs/Game"
         },
+        "owner": {
+          "type": "string"
+        },
+        "clocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Clock"
+          }
+        },
         "deadline": {
           "anyOf": [
             {
@@ -1018,6 +1066,13 @@
         "type": {
           "const": "game.create"
         },
+        "creator_color": {
+          "enum": [
+            "white",
+            "black",
+            "random"
+          ]
+        },
         "initial_fen": {
           "type": "string"
         },
@@ -1133,6 +1188,10 @@
         "client_sent_at": {
           "type": "integer",
           "minimum": 0
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
@@ -1165,6 +1224,10 @@
         },
         "type": {
           "const": "game.action"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
         },
         "intended_uci": {
           "type": "string",
@@ -1264,6 +1327,368 @@
       ],
       "additionalProperties": false
     },
+    "Finalize": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": 1
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+        },
+        "token": {
+          "type": "string"
+        },
+        "game_id": {
+          "type": "string",
+          "pattern": "^gm_[0-9a-f-]{36}$"
+        },
+        "type": {
+          "const": "game.finalize"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "protocol",
+        "actor_id",
+        "token",
+        "game_id",
+        "type",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "Signed": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": 2
+        },
+        "public_key": {
+          "type": "string",
+          "minLength": 1752,
+          "maxLength": 1752
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 3228,
+          "maxLength": 3228
+        },
+        "payload": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "public_key",
+        "signature",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "OwnerPayload": {
+      "type": "object",
+      "properties": {
+        "issued_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "request": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "game.create"
+                },
+                "initial_fen": {
+                  "type": "string"
+                },
+                "time_control": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Control"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "sync.request"
+                },
+                "game_id": {
+                  "type": "string",
+                  "pattern": "^og_[0-9a-f-]{36}$"
+                }
+              },
+              "required": [
+                "type",
+                "game_id"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "move.submit"
+                },
+                "game_id": {
+                  "type": "string",
+                  "pattern": "^og_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "uci": {
+                  "type": "string",
+                  "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+                }
+              },
+              "required": [
+                "type",
+                "game_id",
+                "revision",
+                "uci"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "draw.claim"
+                },
+                "game_id": {
+                  "type": "string",
+                  "pattern": "^og_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "intended_uci": {
+                  "type": "string",
+                  "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+                }
+              },
+              "required": [
+                "type",
+                "game_id",
+                "revision"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "game.undo",
+                    "game.finalize"
+                  ]
+                },
+                "game_id": {
+                  "type": "string",
+                  "pattern": "^og_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "type",
+                "game_id",
+                "revision"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "issued_at",
+        "nonce",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "OwnedGame": {
+      "type": "object",
+      "properties": {
+        "game_id": {
+          "type": "string",
+          "pattern": "^og_[0-9a-f-]{36}$"
+        },
+        "status": {
+          "enum": [
+            "CREATED",
+            "WAITING_FOR_OPPONENT",
+            "IN_PROGRESS",
+            "DRAW_OFFERED",
+            "REVIEW",
+            "FINISHED",
+            "ABORTED"
+          ]
+        },
+        "finalized": {
+          "type": "boolean"
+        },
+        "finalized_at": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "updated_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "initial_fen": {
+          "type": "string"
+        },
+        "is_custom_fen": {
+          "type": "boolean"
+        },
+        "board": {
+          "$ref": "#/$defs/Board"
+        },
+        "time_control": {
+          "$ref": "#/$defs/Control"
+        },
+        "clock": {
+          "$ref": "#/$defs/Clock"
+        },
+        "draw_offer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "offered_by": {
+                  "enum": [
+                    "w",
+                    "b"
+                  ]
+                },
+                "offered_at_ply": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "expires_at": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "offered_by",
+                "offered_at_ply",
+                "expires_at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "move_telemetry": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Telemetry"
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/Result"
+        },
+        "owner_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "game_id",
+        "status",
+        "finalized",
+        "finalized_at",
+        "revision",
+        "created_at",
+        "updated_at",
+        "started_at",
+        "ended_at",
+        "initial_fen",
+        "is_custom_fen",
+        "board",
+        "time_control",
+        "clock",
+        "draw_offer",
+        "move_telemetry",
+        "result",
+        "owner_id"
+      ],
+      "additionalProperties": false
+    },
     "Ingress": {
       "oneOf": [
         {
@@ -1283,6 +1708,12 @@
         },
         {
           "$ref": "#/$defs/Sync"
+        },
+        {
+          "$ref": "#/$defs/Finalize"
+        },
+        {
+          "$ref": "#/$defs/Signed"
         }
       ]
     },
@@ -1297,11 +1728,19 @@
             "draw.offered",
             "draw.declined",
             "game.ended",
+            "game.finalized",
             "sync.state"
           ]
         },
         "game": {
-          "$ref": "#/$defs/Game"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Game"
+            },
+            {
+              "$ref": "#/$defs/OwnedGame"
+            }
+          ]
         },
         "server_time": {
           "type": "integer",
@@ -1388,7 +1827,14 @@
             "INVALID_ACTION",
             "UNAUTHORIZED_ACTOR",
             "ROOM_FULL",
-            "LIMIT"
+            "LIMIT",
+            "UNAUTHORIZED_OWNER",
+            "REPLAY",
+            "STALE_REVISION",
+            "GAME_IN_REVIEW",
+            "RATE_LIMITED",
+            "BAD_REQUEST",
+            "UNAVAILABLE"
           ]
         },
         "game_id": {
@@ -1482,7 +1928,9 @@
             "LIMIT",
             "ILLEGAL_MOVE",
             "GAME_OVER",
-            "INVALID_FEN"
+            "INVALID_FEN",
+            "UNAUTHORIZED_OWNER",
+            "GAME_ALREADY_FINISHED"
           ]
         },
         "ply": {
@@ -1669,6 +2117,26 @@
             },
             "game": {
               "$ref": "#/$defs/Game"
+            }
+          },
+          "required": [
+            "pk",
+            "kind",
+            "game"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pk": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "owned"
+            },
+            "game": {
+              "$ref": "#/$defs/OwnedGame"
             }
           },
           "required": [

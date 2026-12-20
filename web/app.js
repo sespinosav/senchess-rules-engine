@@ -23,7 +23,8 @@ let game,
   flipped = false,
   pending = "",
   busy = false,
-  retry;
+  retry,
+  illegalTimer;
 const board = $("board");
 const titles = {
   checkmate: "Checkmate",
@@ -92,6 +93,7 @@ function preview(squares, uci) {
 }
 function draw() {
   if (!game) return;
+  clearTimeout(illegalTimer);
   const focused = board.contains(document.activeElement)
     ? document.activeElement.dataset.s
     : null;
@@ -135,6 +137,7 @@ function draw() {
     $("hint").textContent = pending.slice(0, 2) + " → " + pending.slice(2);
     $("time").textContent = $("rtt").textContent = "—";
   }
+  if (room && !pending) outcome(room);
   board.replaceChildren();
   for (let n = 0; n < 64; n++) {
     const i = flipped ? 63 - n : n,
@@ -205,7 +208,7 @@ board.onkeydown = (e) => {
   }
 };
 function select(s) {
-  if (busy || !game) return;
+  if (busy || !game || isOver(room) || !game.legal.length) return;
   const choices = selected
     ? game.legal.filter((m) => m.startsWith(selected + s))
     : [];
@@ -223,7 +226,22 @@ function select(s) {
     }
     return $("promote").showModal();
   }
-  selected = selected !== s && game.legal.some((m) => m.startsWith(s)) ? s : "";
+  const movable = game.legal.some((m) => m.startsWith(s));
+  const target = board.querySelector('[data-s="' + s + '"]');
+  if (selected !== s && !movable && (selected || target.querySelector("svg"))) {
+    clearTimeout(illegalTimer);
+    board.querySelector(".illegal")?.classList.remove("illegal");
+    target.classList.add("illegal");
+    feedback.play("error");
+    $("hint").textContent = selected
+      ? "Illegal move · " + selected + " → " + s + ". Try a marked square."
+      : "You can’t move that piece. Select a different one.";
+    illegalTimer = setTimeout(() => {
+      if (target.isConnected) draw();
+    }, 1100);
+    return;
+  }
+  selected = selected !== s && movable ? s : "";
   draw();
 }
 function historyView() {
@@ -259,7 +277,7 @@ function historyView() {
   $("rtt").textContent = last?.ms != null ? last.ms.toFixed(0) + " ms" : "—";
 }
 const standard = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const isOver = (g) => ["FINISHED", "ABORTED"].includes(g?.status);
+const isOver = (g) => ["REVIEW", "FINISHED", "ABORTED"].includes(g?.status);
 let room,
   seat = {},
   invite,
@@ -275,9 +293,16 @@ function snapshot(obj) {
     2,
   );
 }
-$("inspect").onclick = () => $("api").showModal();
+
 function payload(type, fields = {}) {
-  return { protocol: 1, type, ...seat, game_id: room?.game_id, ...fields };
+  return {
+    protocol: 1,
+    type,
+    ...seat,
+    game_id: room?.game_id,
+    ...(type === "sync.request" ? {} : { revision: room.revision }),
+    ...fields,
+  };
 }
 async function post(q) {
   const res = await fetch("/v1/play", {
@@ -288,8 +313,14 @@ async function post(q) {
   });
   const data = await res.json();
   if (q.type !== "sync.request" || data.code) {
-    $("requestJSON").textContent = snapshot(q);
-    $("responseJSON").textContent = snapshot(data);
+    try {
+      sessionStorage.setItem(
+        "example",
+        snapshot({ request: q, response: data }),
+      );
+    } catch {
+      /* Storage is optional for the inspector. */
+    }
   }
   if (!res.ok || data.code) throw Error(data.code || "UNAVAILABLE");
   return data;
@@ -348,36 +379,42 @@ function controls() {
     waiting ||
     (!b.claimable.length && !Object.keys(b.claim_moves || {}).length) ||
     !can;
-  $("undo").disabled =
-    done || !!g.clock || g.mode !== "free_play" || !moves.length;
+  $("undo").disabled = g.finalized || pvp || !moves.length;
+  $("finalize").hidden =
+    !!g.finalized ||
+    (pvp ? !done || mine !== g.creator_color[0] : !done && !moves.length);
   draw();
-  if (waiting) {
-    $("turn").textContent = "Waiting for Black";
-    $("hint").textContent = "Copy the invitation and send it to your opponent.";
-  } else if (done) {
+  historyView();
+  tick();
+}
+function outcome(g) {
+  const mine = g.players.white.actor_id === seat.actor_id ? "w" : "b";
+  const locked = g.finalized ? " · Finalized" : "";
+  if (g.status === "WAITING_FOR_OPPONENT") {
     $("turn").textContent =
-      g.result.winner === "draw"
+      "Waiting for " + (g.creator_color === "black" ? "White" : "Black");
+    $("hint").textContent = "Copy the invitation and send it to your opponent.";
+  } else if (isOver(g)) {
+    const winner = g.result.winner,
+      mate = g.result.reason === "checkmate";
+    const win =
+      winner && winner !== "draw"
+        ? winner[0].toUpperCase() + winner.slice(1) + " wins"
+        : "";
+    $("turn").textContent = mate
+      ? "Checkmate"
+      : winner === "draw"
         ? "Draw"
-        : g.result.reason === "checkmate"
-          ? "Checkmate"
-          : g.result.winner
-            ? g.result.winner + " wins"
-            : "Game ended";
+        : win || "Game ended";
     $("hint").textContent =
-      g.result.reason.replaceAll("_", " ") +
-      (g.result.reason === "checkmate"
-        ? " · " + g.result.winner + " wins"
-        : "");
-  } else if (!can) {
+      (mate ? win : g.result.reason.replaceAll("_", " ")) + locked;
+  } else if (g.mode !== "free_play" && mine !== g.board.turn)
     $("hint").textContent = "Waiting for your opponent.";
-  }
   if (g.draw_offer)
     $("hint").textContent =
       g.draw_offer.offered_by === mine
         ? "Draw offered."
         : "Your opponent offers a draw.";
-  historyView();
-  tick();
 }
 function apply(data, ms) {
   const previous = room;
@@ -388,6 +425,11 @@ function apply(data, ms) {
   anchor = data.server_time - performance.now();
   if (data.token) seat = { actor_id: data.actor_id, token: data.token };
   if (data.invite) invite = data.invite;
+  if (previous?.game_id !== room.game_id)
+    flipped =
+      room.mode === "free_play"
+        ? room.creator_color === "black"
+        : room.players.black.actor_id === seat.actor_id;
   sessionStorage.setItem(
     "senchess",
     JSON.stringify({ ...seat, game_id: room.game_id, invite }),
@@ -399,7 +441,7 @@ function apply(data, ms) {
     check: b.in_check,
     sideToMove: b.turn === "w" ? "white" : "black",
     claimable: b.claimable,
-    status: "playing",
+    status: b.status || room.result.reason || "playing",
   };
   start = room.initial_fen;
   moves = b.moves_uci;
@@ -427,6 +469,9 @@ const explanation = {
   INVALID_TIME_CONTROL: "Check both clock configurations.",
   OUT_OF_TURN: "Wait for your turn.",
   CLOCK_EXPIRED: "Time expired.",
+  STALE_REVISION: "This game changed. Refreshing the board.",
+  GAME_IN_REVIEW: "Review the result or undo the last move.",
+  RATE_LIMITED: "Too many requests. Wait a moment and retry.",
   STALE_PLY: "The board changed. Refreshing the position.",
   UNAUTHORIZED_ACTOR: "This seat or invitation is invalid.",
   ROOM_FULL: "Both seats are taken.",
@@ -440,17 +485,6 @@ async function command(q) {
   board.setAttribute("aria-busy", "true");
   $("failure").hidden = true;
   $("problem").textContent = $("startError").textContent = "";
-  const old = room,
-    prior =
-      old &&
-      payload("game.action", {
-        action:
-          old.mode === "free_play"
-            ? "close_analysis"
-            : old.started_at
-              ? "resign"
-              : "abort",
-      });
   const then = performance.now();
   try {
     const response = post(q);
@@ -461,13 +495,6 @@ async function command(q) {
     }
     const data = await response;
     if (["game.create", "game.join"].includes(q.type)) {
-      if (prior && !isOver(old))
-        fetch("/v1/play", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(prior),
-          keepalive: true,
-        }).catch(() => {});
       socket?.close();
       socket = null;
       timings = [];
@@ -505,9 +532,13 @@ async function command(q) {
     $("failure").firstElementChild.textContent = msg;
     retry = () => command(q);
     if (
-      ["STALE_PLY", "CLOCK_EXPIRED", "GAME_ALREADY_FINISHED"].includes(
-        err.message,
-      )
+      [
+        "STALE_REVISION",
+        "GAME_IN_REVIEW",
+        "STALE_PLY",
+        "CLOCK_EXPIRED",
+        "GAME_ALREADY_FINISHED",
+      ].includes(err.message)
     )
       setTimeout(sync, 20);
   } finally {
@@ -528,17 +559,23 @@ function request(fen, prefix, uci) {
 function action(name) {
   return command(payload("game.action", { action: name }));
 }
-function create(fen, mode = "free_play", time_control = { type: "unlimited" }) {
+function create(
+  fen,
+  mode = "free_play",
+  time_control = { type: "unlimited" },
+  creator_color = "white",
+) {
   return command({
     protocol: 1,
     type: "game.create",
     mode,
     initial_fen: fen,
+    creator_color,
     time_control,
   });
 }
 function connect() {
-  if (!room || isOver(room) || room.mode === "free_play") return;
+  if (!room || room.finalized || room.mode === "free_play") return;
   const ws = (socket = new WebSocket(
     "wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live",
   ));
@@ -555,19 +592,19 @@ function connect() {
     if (
       d.game?.game_id === room.game_id &&
       d.game.updated_at >= room.updated_at &&
-      !isOver(room)
+      !room.finalized
     )
       apply(d);
   };
   ws.onclose = () => {
-    if (ws === socket && !isOver(room))
+    if (ws === socket && !room.finalized)
       setTimeout(() => {
         if (ws === socket) connect();
       }, 3000);
   };
 }
 async function sync() {
-  if (!room || busy || isOver(room)) return;
+  if (!room || busy || room.finalized) return;
   const current = room;
   lastSync = performance.now();
   try {
@@ -625,7 +662,7 @@ setInterval(tick, 200);
 setInterval(() => {
   if (
     room &&
-    !isOver(room) &&
+    !room.finalized &&
     !document.hidden &&
     room.mode !== "free_play" &&
     socket?.readyState !== 1
@@ -634,6 +671,24 @@ setInterval(() => {
 }, 3500);
 window.addEventListener("online", sync);
 $("retry").onclick = () => retry?.();
+paint($("whitePiece"), "K");
+paint($("blackPiece"), "k");
+$("mode").onchange = () => {
+  const solo = $("mode").value === "free_play";
+  $("sideTitle").textContent = solo ? "Board perspective" : "Play as";
+  $("sideHelp").textContent = solo
+    ? "Move both sides. Your color starts at the bottom."
+    : "Your friend takes the other color. White moves first from the standard position.";
+};
+$("finalize").onclick = () => {
+  if (busy) return;
+  const q = payload("game.finalize");
+  $("lockNow").onclick = () => {
+    $("lock").close();
+    command(q);
+  };
+  $("lock").showModal();
+};
 $("undo").onclick = () => action("takeback_request");
 $("flip").onclick = () => {
   flipped = !flipped;
@@ -697,6 +752,15 @@ $("clockSetup").onclick = () => {
   );
   $("clockType").focus();
 };
+function markPreset(seconds) {
+  for (const btn of $("presets").children)
+    btn.setAttribute(
+      "aria-pressed",
+      String(Number(btn.dataset.clock) === seconds),
+    );
+}
+markPreset(0);
+$("configs").oninput = () => markPreset(null);
 for (const btn of $("presets").children)
   btn.onclick = () => {
     const seconds = Number(btn.dataset.clock);
@@ -707,6 +771,7 @@ for (const btn of $("presets").children)
           ? "sudden_death"
           : "fischer";
     $("clockType").onchange();
+    markPreset(seconds);
     if (seconds) $("winitial_ms").value = seconds;
     if ($("wincrement_ms")) $("wincrement_ms").value = seconds === 180 ? 2 : 3;
   };
@@ -727,7 +792,12 @@ $("confirm").onclick = () => {
       tc.white_config = config("w");
       if ($("different").checked) tc.black_config = config("b");
     }
-    create(custom, $("mode").value, tc);
+    create(
+      custom,
+      $("mode").value,
+      tc,
+      document.querySelector("input[name=color]:checked").value,
+    );
   } catch {
     $("startError").textContent = "Check your clock values and stage JSON.";
   }
@@ -765,6 +835,8 @@ $("clockType").onchange = () => {
   const box = $("configs");
   box.replaceChildren();
   const keys = fields[$("clockType").value];
+  markPreset(keys ? null : 0);
+  $("untimedHelp").hidden = !!keys;
   if (!keys) return;
   for (const c of ["w", "b"]) {
     const f = document.createElement("fieldset");
@@ -986,10 +1058,7 @@ async function boot() {
     const [game_id, invite] = join.split(".");
     history.replaceState(null, "", location.pathname);
     await command({ protocol: 1, type: "game.join", game_id, invite });
-    if (room) {
-      flipped = true;
-      controls();
-    }
+
     return;
   }
   const previous = JSON.parse(sessionStorage.getItem("senchess") || "null");
@@ -1004,12 +1073,17 @@ async function boot() {
         game_id,
         ...seat,
       });
-      if (!isOver(d.game)) {
-        apply(d);
-        connect();
+      apply(d);
+      connect();
+      return;
+    } catch (err) {
+      if (!["GAME_NOT_ACTIVE", "UNAUTHORIZED_ACTOR"].includes(err.message)) {
+        $("failure").hidden = false;
+        $("failure").firstElementChild.textContent =
+          "Could not load your game. Retry to reconnect.";
+        retry = () => location.reload();
         return;
       }
-    } catch {
       sessionStorage.removeItem("senchess");
     }
   }

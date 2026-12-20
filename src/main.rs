@@ -51,6 +51,62 @@ fn route(e: &Value) -> Value {
                     false,
                 );
             }
+            "/protocol.schema.json" => {
+                return response(
+                    200,
+                    "application/json",
+                    include_str!("../docs/protocol.schema.json").into(),
+                    false,
+                );
+            }
+            "/owner.py" => {
+                return response(
+                    200,
+                    "text/plain; charset=utf-8",
+                    include_str!("../web/owner.py").into(),
+                    false,
+                );
+            }
+            "/mate.svg" => {
+                return response(
+                    200,
+                    "image/svg+xml",
+                    include_str!("../web/mate.svg").into(),
+                    false,
+                );
+            }
+            "/doc.css" => {
+                return response(
+                    200,
+                    "text/css",
+                    include_str!("../web/doc.css").into(),
+                    false,
+                );
+            }
+            "/doc.js" => {
+                return response(
+                    200,
+                    "text/javascript",
+                    include_str!("../web/doc.js").into(),
+                    false,
+                );
+            }
+            "/doc/" => {
+                return response(
+                    200,
+                    "text/html; charset=utf-8",
+                    include_str!("../web/doc.html").into(),
+                    false,
+                );
+            }
+            "/doc" => {
+                return response(
+                    200,
+                    "text/html; charset=utf-8",
+                    include_str!("../web/doc.html").into(),
+                    false,
+                );
+            }
             "/health" => {
                 return response(
                     200,

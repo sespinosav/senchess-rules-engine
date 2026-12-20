@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="326" viewBox="0 0 1140 326" role="img" aria-labelledby="title desc">
+<title id="title">Who can update a game?</title>
+<desc id="desc">A consumer signs the request. The private verifier verifies possession, checks freshness and compares the owner's key. Mate allows undo. Only an explicit finalize freezes the record.</desc>
+<defs>
+<style>
+text{font:18px Arial,sans-serif;fill:#c6d6ec}
+.title{font:bold 25px Georgia,serif;fill:#fff7e8}
+.tag{font:bold 14px Arial,sans-serif;letter-spacing:2px;fill:#f6d08d}
+.box{fill:#13243d;stroke:#3e5576;stroke-width:1.5}
+.line{fill:none;stroke:#f4cf88;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.state{font:bold 19px Arial,sans-serif;fill:#fff7e8}
+</style>
+</defs>
+<rect width="1140" height="326" fill="#091326" rx="18"/>
+<rect class="box" x="24" y="24" rx="12" width="300" height="142"/>
+<rect class="box" x="380" y="24" rx="12" width="365" height="142"/>
+<rect class="box" x="801" y="24" rx="12" width="315" height="142"/>
+<g class="line">
+<circle cx="55" cy="55" r="10"/><path d="M63 62l13 13m-6-6 5-5m-1 9 5-5"/>
+<path d="M405 45l14-5 14 5v10q0 12-14 19-14-7-14-19ZM412 56l5 5 9-10"/>
+<path d="M824 42h30v30h-30zM824 57h30M839 42v30M331 95h39l-9-8m9 8-9 8M752 95h39l-9-8m9 8-9 8"/>
+</g>
+<text class="tag" x="92" y="61">CONSUMER</text>
+<text class="title" x="46" y="104">Sign every request</text>
+<text x="46" y="137">ML-DSA-44 · Private key</text>
+<text class="tag" x="448" y="61">PRIVATE ADAPTER</text>
+<text class="title" x="402" y="104">Verify the owner</text>
+<text x="402" y="137">Signature · Nonce · Key · Revision</text>
+<text class="tag" x="870" y="61">RULES</text>
+<text class="title" x="823" y="104">Apply one change</text>
+<text x="823" y="137">Position · Clock · Result</text>
+<path d="M24 190h1092" stroke="#334965"/>
+<g text-anchor="middle">
+<text class="state" x="163" y="248">In progress</text>
+<text x="163" y="279">Legal moves</text>
+<text class="state" x="562" y="248">Review</text>
+<text x="562" y="279">Result visible</text>
+<text class="state" x="966" y="248">Finalized</text>
+<text x="966" y="279">Read only</text>
+<text x="371" y="224">Checkmate</text>
+<text x="371" y="293">Undo</text>
+<text x="758" y="239">game.finalize</text>
+</g>
+<path class="line" d="M280 238h185l-8-7m8 7-8 7M658 254h203l-8-7m8 7-8 7"/>
+<path fill="none" stroke="#76dfbe" stroke-width="2.5" d="M465 264H280l8-7m-8 7 8 7"/>
+</svg>

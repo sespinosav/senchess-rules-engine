@@ -5,7 +5,16 @@ use sanchess_rules_engine::{
     evaluate,
 };
 use serde_json::{Value, json};
+#[cfg(feature = "gateway")]
+#[path = "referee/proof.rs"]
+mod proof;
 fn process(v: Value) -> Option<Value> {
+    #[cfg(feature = "gateway")]
+    match v.get("proof").and_then(Value::as_str) {
+        Some("sign") => return proof::sign(&v),
+        Some("verify") => return proof::verify(&v),
+        _ => {}
+    }
     if let Some(color) = v.get("mating_side") {
         let pos = Position::parse(v["fen"].as_str()?)?;
         return Some(json!(!pos.cannot_mate(color.as_str()? == "b")));

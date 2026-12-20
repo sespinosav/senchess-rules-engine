@@ -18,3 +18,10 @@ jobs:
       - run: node --check web/app.js
       - run: node --check web/feedback.js
       - run: python3 tools/schema.py && git diff --exit-code docs/protocol.schema.json
+      - run: node --check web/doc.js
+      - run: cargo +stable build --locked --release --bin referee
+      - name: Check ownership, replay guards and archive recovery offline
+        run: |
+          python3 -m venv "$RUNNER_TEMP/guards"
+          "$RUNNER_TEMP/guards/bin/pip" install -r tests/requirements.txt
+          "$RUNNER_TEMP/guards/bin/python" tests/guard.py

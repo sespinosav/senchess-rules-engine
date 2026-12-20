@@ -1,4 +1,6 @@
-# Sanchess Rules Engine API · version 1
+# Sanchess Rules Engine API · protocols 1 and 2
+
+**Building an integration?** Start with the [signed owner protocol](ownership.md) and [interactive examples](https://engine.senchess.io/doc). Use protocol 2 for all private consumer games. The rest of this page documents protocol 1 calculations and the website guest adapter.
 
 [Quickstart](quickstart.md) · [Nine live request and response pairs with secrets redacted](examples.json)
 
@@ -80,10 +82,11 @@ All room commands require protocol and type. After enrollment include game_id, a
 
 | Command | Other fields and guards | Success |
 |---|---|---|
-| game.create | Optional mode free_play, pvp or pve, initial_fen, rated (only false), players, time_control, actor_id and token. The service can issue a fresh guest when actor_id is omitted. players.white must be the caller, players.black may reserve an opaque actor ID in a two-seat room. | game.created, credentials for a new guest and a single-use invite in PvP. |
-| game.join | game_id, invite and optional guest credentials. Open only to the vacant black seat. | game.started and new credentials if issued. |
+| game.create | Optional creator_color white, black or random. Use players only with white. Optional mode free_play, pvp or pve, initial_fen, rated (only false), players, time_control, actor_id and token. The service can issue a fresh guest when actor_id is omitted. players.white must be the caller, players.black may reserve an opaque actor ID in a two-seat room. | game.created, credentials for a new guest and a single-use invite in PvP. |
+| game.join | game_id, invite and optional guest credentials. Open only to the vacant seat. | game.started and new credentials if issued. |
 | move.submit | ply, uci, optional client_sent_at (epoch ms, never charged to the clock). Room history supplies moves. | move.accepted or game.ended. The reply also includes fen, ply, san, in_check, checked_king_square, legal_moves and clock for that move. |
 | game.action | action from the list below. | draw.offered, draw.declined, sync.state, game.ended or move.accepted on a binding incorrect declaration. |
+| game.finalize | Current revision. Free play, or the invitation creator after a result. | game.finalized, permanently read-only. |
 | sync.request | Current credentials. On a socket this also binds the connection. | sync.state or game.ended on expiry. |
 
 For a friend use game.create with mode pvp. Give the friend only game_id and invite. They send `{"protocol":1,"type":"game.join","game_id":"<game_id>","invite":"<invite>"}`. The adapter accepts pvp and pve as labels for two external seats. In both cases the other client must join and send its own move.submit. A bot ID never launches software. Neither label changes the legal moves, timing or adjudication. Only unrated sessions are supported.
@@ -97,8 +100,10 @@ The Rust core has no player type. The transport accepts gst_ and usr_ UUIDs, as 
 | offer_draw | Two seats without a pending offer. Valid until the recipient declines, moves or the game ends. |
 | accept_draw / decline_draw | Only the opposite seat with a valid offer. Acceptance requires both sides to have moved. |
 | claim_draw | Side to move. Use ply and optionally intended_uci. See formal claims below. |
-| takeback_request | Untimed free play with at least one ply. Removes one move and rebuilds history. |
-| close_analysis | Free play. Archives the position. |
+| takeback_request | Free play with a matching revision and at least one ply. Rebuilds history and restores a saved turn-start clock. Pre-upgrade timed plies lack snapshots. |
+| close_analysis | Free play. Enters REVIEW. |
+
+For moves and actions, include the latest `revision` alongside any required `ply`. Undo and finalize require revision. A move can reduce or restore the same ply through Undo, while revision always advances. A chess result sets `game.status` to REVIEW and stops the clock. Check `game.board.status`, `game.board.is_checkmate`, `game.result.reason` and `game.result.winner`. Only `game.finalize` sets `finalized` to true. Old finalized games stay locked. Unfinalized demo reviews expire after 24 hours. New game replaces the session in this tab without implicitly resigning or locking it.
 
 ## Formal draw claims
 
@@ -180,7 +185,7 @@ The machine-readable schema defines all keys, nullability and enumerations. Game
 |---|---:|---|
 | INVALID_INITIAL_FEN, INVALID_TIME_CONTROL | 422 | Correct the position or clock. No new room exists. |
 | ILLEGAL_MOVE, INVALID_ACTION, GAME_NOT_ACTIVE | 422 | Restore the last confirmed board and check legal choices. |
-| OUT_OF_TURN, STALE_PLY, GAME_ALREADY_FINISHED, ROOM_FULL | 409 | Sync before another move. A filled seat needs a new invitation. |
+| OUT_OF_TURN, STALE_PLY, STALE_REVISION, GAME_IN_REVIEW, GAME_ALREADY_FINISHED, ROOM_FULL | 409 | Sync before another move. A filled seat needs a new invitation. |
 | CLOCK_EXPIRED | 422 | Stop the clock and sync the final result. |
 | UNAUTHORIZED_ACTOR | 403 | Check credentials. No protected snapshot is disclosed. |
 | BAD_REQUEST, LIMIT, UNAVAILABLE | 400, 413 or 422, 503 | Validate types and size. Reconcile with sync.request after ambiguous failures. |

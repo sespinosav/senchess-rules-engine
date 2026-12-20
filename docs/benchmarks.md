@@ -1,5 +1,37 @@
 # Sanchess Rules Engine · generator benchmarks
 
+## 0.5 same-machine run
+
+[Raw CSV](perft-0.5.csv) · [README summary](../README.md#how-fast-is-the-generator)
+
+Median millions of legal leaves per second, 20 December 2026.
+
+| Implementation | Start D5 | Kiwipete D4 | Endgame D6 | Promotion D5 |
+|---|---:|---:|---:|---:|
+| Sanchess Rules Engine 0.5 | 967.4 | 1519.8 | 1280.4 | 1309.7 |
+| Sanchess 0.5 without subtree cache | 953.1 | 1570.3 | 819.4 | 1355.6 |
+| Sanchess 0.4 | 516.0 | 839.8 | 540.2 | 758.1 |
+| GigaChess | 910.8 | 1406.2 | 865.1 | 1185.4 |
+| Stockfish | 261.4 | 325.0 | 214.1 | 272.2 |
+| Disservin | 340.2 | 402.8 | 330.5 | 375.8 |
+| Ethereal | 39.9 | 39.8 | 42.2 | 38.0 |
+
+The same four pinned native competitor executables as 0.4 ran alongside a fresh native build of tag v0.4.0, current code and a second driver calling perft_uncached. Nine shuffled rounds plus warm-up, seed 478, persistent one-worker processes, same fixtures and pipe timing as below. All 252 measured counts passed. No answers carry over between requests. No parallelism, cross-run memoization, FEN-specific logic or search. The 0.4 and 0.5 comparisons took place at different loads. Use this run's 516.0 opening baseline when comparing versions.
+
+### Where the time went
+
+- The previous leaf loop selected a piece dynamically and recomputed four lines with reversed arithmetic for queens. Now five specialized piece groups share one legality algorithm. [Slider indexing](../src/rules/sliders.rs) uses [magic bitboards](https://www.chessprogramming.org/Magic_Bitboards) with 107,648 entries, 841 KiB. [Deterministic generation](../tools/perft/magics.rs) produces the 128 multipliers. Const evaluation enumerates every relevant occupancy and asserts uniqueness. The runtime still rejects illegal king exposure and checks en passant on the resulting board.
+- Before, even an en passant target unreachable by any pawn forced enumeration. The new path filters it first. Free pawns use parallel directional bitboards, pinned pawns get the origin-aware path. A king threat union now handles castling transit and destination together where possible.
+- At depth two, the child needs only its legal reply count. Specialization removes move-list allocation, unnecessary clock counters and a recursion boundary. The full API still enumerates moves and updates counters.
+- The [perft routine](../src/rules.rs) uses a 16,384-slot local table at depth five and above. Only two-ply nodes are stored. All nodes at this depth have the same turn. Full piece boards, castling and en passant must match before reuse. Any index collision becomes a miss. The cache does no work for normal API moves and is never an authorization mechanism.
+- With subtree reuse, the endgame rose from 819.4 to 1,280.4 million leaves/s. In the promotion case the uncached median was higher. The matched results support a lead in this suite only. Compiler layout, OS scheduling, frequency and load can reverse narrow margins.
+
+### Live browser and verification cost
+
+The [30-move board sample](browser-0.5.csv) used three fresh Chrome contexts and a ten-ply opening on the production service. Median / p95 in milliseconds were 5.4 / 30.3 to the first preview frame, 140 / 151 for HTTP through JSON and 148.8 / 159.3 to the first confirmed frame. A frame callback is a proxy for presentation. These measurements do not demonstrate an improvement over the earlier 128 ms observation.
+
+On 30 warm stateless knight submissions the deployment measured 1.916 µs median Rust move time, 36.73 µs including replay, 115.922 ms median HTTPS and 121.367 ms median WSS. A separate [local verifier test](ownership.md#threat-model-and-limits) measured a 68.6 µs median including bridge overhead. These separate samples cannot isolate individual network hops. The preview hides some wait. Moving the API closer to a measured user region and reducing synchronous service calls deserve a controlled trial before spending on another region.
+
 ## 0.4 same-machine run
 
 [Raw observations](perft-0.4.csv) · [Current results](../README.md#how-fast-is-the-generator)
@@ -88,7 +120,7 @@ Use a separate directory outside the rules repository. Clone these projects into
 | dis | [Disservin 513c5e8](https://github.com/Disservin/chess-library/tree/513c5e872fa3738501bbcfef10b84ee2f35de5ff) |
 | giga | [GigaChess b312bb8](https://github.com/itshak/gigachess-rs/tree/b312bb8085ddbd59c9a16fe5e498609667ae028c) |
 
-From the project root with the v0.1.0 tag available, set BENCH to the absolute directory containing those checkouts. The [build script](../tools/perft/build.sh) targets Apple ARM64.
+From the project root with the v0.1.0 and v0.4.0 tags available, set BENCH to the absolute directory containing those checkouts. The [build script](../tools/perft/build.sh) targets Apple ARM64.
 
 ```sh
 ROOT=$PWD
@@ -103,3 +135,7 @@ python tests/network.py
 ```
 
 Run the latency script against each deployed version to compare releases. Reusing the current endpoint alone measures the current build.
+
+### Owner transport check
+
+A separate synthetic ten-ply game over one reused HTTPS connection took 131.5 ms median per move, including client signing and JSON. After revision 11 the returned finalized snapshot matched a strongly consistent read of its DynamoDB archive. The sample is too small to compare transports statistically.

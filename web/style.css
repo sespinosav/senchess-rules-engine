@@ -192,13 +192,13 @@ textarea:focus-visible {
   position: absolute;
   filter: drop-shadow(0 2px 1px #0003);
 }
-small {
+.square small {
   position: absolute;
   top: 2%;
   left: 5%;
   font: 700 1.9cqw DM;
 }
-.file {
+.square .file {
   inset: auto 5% 1% auto;
 }
 .target:after {
@@ -915,5 +915,480 @@ pre {
   }
   #fen h2 {
     font-size: 22px;
+  }
+}
+
+/* Board actions remain in view. Only the scoresheet grows with the game. */
+#inspect {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+#inspect:hover,
+#inspect:focus-visible {
+  border-color: var(--gold);
+}
+#roomActions button {
+  min-height: 44px;
+}
+#finalize {
+  color: var(--gold);
+}
+#board .illegal {
+  background: #cc605d;
+  box-shadow: inset 0 0 0 3px #9a2525;
+}
+#board .illegal:after {
+  content: "×";
+  position: absolute;
+  display: grid;
+  place-content: center;
+  background: #78171c;
+  color: white;
+  font: 700 clamp(16px, 4cqw, 32px) / 1 DM;
+  inset: 25%;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #board .illegal:after {
+    animation: reject 0.36s ease-out;
+  }
+  @keyframes reject {
+    0%,
+    55% {
+      transform: translateX(-9%);
+    }
+    25%,
+    75% {
+      transform: translateX(9%);
+    }
+    100% {
+      transform: none;
+    }
+  }
+}
+#reset {
+  width: min(880px, 96vw);
+  max-height: 96dvh;
+  padding: 24px 28px 0;
+}
+#newTitle {
+  font-size: 32px;
+}
+.setup {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  gap: 28px;
+  margin: 16px 0;
+}
+.setup section {
+  min-width: 0;
+}
+.setup section + section {
+  padding-left: 28px;
+  border-left: 1px solid var(--edge);
+}
+.setup section > label {
+  margin: 0 0 14px;
+}
+.setup select {
+  min-height: 44px;
+}
+#colors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+  gap: 8px;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+#colors legend {
+  padding: 0;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+#colors label {
+  position: relative;
+  border: 1px solid #536882;
+  border-radius: 8px;
+  display: grid;
+  justify-items: center;
+  cursor: pointer;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 0 8px;
+  font-size: 14px;
+  color: var(--white);
+}
+#colors input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  height: 100%;
+}
+#colors label:has(:checked),
+#presets [aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #f5d59b12;
+  color: var(--gold);
+}
+#colors label:has(:focus-visible) {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+#colors svg,
+#colors span {
+  height: 36px;
+  width: 36px;
+}
+#sideHelp,
+#origin,
+#switchNote,
+#untimedHelp {
+  font-size: 14px;
+}
+#origin {
+  color: var(--white);
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+}
+#customize {
+  width: 100%;
+}
+#reset .actions {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: 14px 0;
+  background: #101e35;
+  border-top: 1px solid var(--edge);
+  grid-template-columns: minmax(90px, 130px) minmax(125px, 200px);
+  justify-content: end;
+  z-index: 2;
+}
+#reset #startError:empty {
+  display: none;
+}
+#configs fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 12px 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#configs input[type="number"] {
+  min-width: 0;
+}
+#configs label:has(input[type="checkbox"]) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 30px;
+}
+#configs input[type="checkbox"] {
+  width: 21px;
+  height: 21px;
+  margin: 0;
+}
+#reset #presets button {
+  min-height: 44px;
+  padding: 0 7px;
+}
+@media (max-width: 740px) {
+  #reset {
+    padding: 16px 16px 0;
+  }
+  #newTitle {
+    font-size: 26px;
+  }
+  .setup {
+    display: block;
+    margin: 12px 0;
+  }
+  .setup section + section {
+    border-left: 0;
+    padding: 14px 0 0;
+  }
+  #sideHelp,
+  #origin,
+  #switchNote,
+  #untimedHelp {
+    margin: 6px 0;
+    font-size: 13px;
+  }
+  #origin {
+    padding-top: 8px;
+  }
+  #reset .actions {
+    padding: 8px 0;
+  }
+  #reset #presets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  #reset #presets button {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+}
+@media (min-width: 851px) {
+  :root {
+    --size: min(62vw, calc(100dvh - 170px), 680px);
+  }
+  main.wrap {
+    padding: clamp(10px, calc((100dvh - 760px) * 0.22), 34px) 0 8px;
+    grid-template-columns: minmax(0, var(--size)) minmax(330px, 370px);
+    align-items: start;
+  }
+  aside {
+    padding-top: 0;
+    height: var(--size);
+    margin: 0;
+  }
+  .journal {
+    min-height: 0;
+  }
+  #moves {
+    flex: 1 1 0;
+  }
+  .stats {
+    padding: 14px 0;
+    margin: 6px 0 16px;
+  }
+  aside .actions {
+    margin-top: 12px;
+  }
+  #hint {
+    margin: 8px 0 12px;
+  }
+}
+@media (min-width: 851px) and (max-height: 825px) {
+  :root {
+    --size: calc(100dvh - 140px);
+  }
+  header .wrap {
+    height: 58px;
+  }
+  aside {
+    height: calc(100dvh - 87px);
+  }
+  .turn img {
+    height: 48px;
+    width: 46px;
+  }
+  h1 {
+    font-size: 30px;
+    margin: 0;
+  }
+  #hint {
+    font-size: 14px;
+    margin: 6px 0;
+  }
+  .stats {
+    margin: 4px 0 8px;
+    padding: 8px 0;
+  }
+  .stats b {
+    margin-top: 2px;
+    font-size: 16px;
+  }
+  .preferences {
+    margin: 0 0 5px;
+  }
+  .legend {
+    margin-top: 0;
+  }
+  .journal h2 {
+    font-size: 20px;
+  }
+  #clocks > div {
+    padding: 6px;
+  }
+  #clocks b {
+    display: inline;
+    font-size: 17px;
+  }
+  .tools {
+    margin-top: 4px;
+  }
+}
+@media (min-width: 851px) and (max-height: 590px) {
+  .journal h2,
+  .legend {
+    display: none;
+  }
+  .stats {
+    font-size: 12px;
+  }
+  #hint {
+    font-size: 13px;
+  }
+  aside .actions {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 850px) {
+  main.wrap {
+    padding: 8px 0;
+  }
+  .play {
+    width: min(100%, max(235px, calc(100dvh - 360px)));
+    justify-self: center;
+  }
+  .tools {
+    gap: 4px;
+  }
+  .tools button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 0;
+  }
+  aside .actions {
+    margin: 6px 0;
+  }
+  #hint {
+    margin: 4px 0 6px;
+  }
+  .stats {
+    margin: 0;
+    padding: 6px 0;
+  }
+  #roomActions button {
+    font-size: 13px;
+  }
+  .journal {
+    margin: 4px 0;
+  }
+}
+@media (max-width: 850px) and (max-height: 730px) {
+  header .wrap {
+    height: 46px;
+  }
+  .turn img {
+    height: 36px;
+  }
+  h1 {
+    font-size: 22px;
+  }
+  .play {
+    width: min(100%, max(214px, calc(100dvh - 392px)));
+  }
+  .tools button {
+    font-size: 12px;
+    min-height: 40px;
+  }
+  .tools svg {
+    display: none;
+  }
+}
+@media (max-width: 850px) and (max-height: 730px) {
+  main.wrap {
+    padding-top: 4px;
+  }
+  main:has(#clocks:not([hidden])) .play {
+    width: min(100%, max(206px, calc(100dvh - 430px)));
+  }
+  .play .tools button {
+    min-height: 34px;
+    font-size: 11px;
+  }
+  #roomActions button {
+    min-height: 36px;
+    margin-top: 0;
+  }
+  .stats {
+    padding: 3px 0;
+  }
+}
+@media (min-width: 741px) and (max-height: 650px) {
+  #reset {
+    padding-top: 12px;
+  }
+  #reset .setup {
+    margin: 8px 0;
+  }
+  #reset .actions {
+    padding: 8px 0;
+  }
+  #switchNote {
+    margin: 6px 0;
+  }
+}
+#fen #problem,
+#reset #startError {
+  grid-column: 1/-1;
+  margin: 0;
+  color: #ffc6bc;
+  font-size: 14px;
+  line-height: 1.4;
+}
+#reset .actions:has(#startError:not(:empty)) {
+  grid-template-columns: 2fr 3fr;
+}
+/* Keep both ordinary clock editors in view on a phone. */
+@media (max-width: 740px) {
+  #reset:has(#different:checked) :is(#sideHelp, #switchNote) {
+    display: none;
+  }
+  #reset:has(#different:checked) #colors label {
+    padding: 5px 0;
+  }
+  #reset:has(#different:checked) #configs fieldset {
+    padding: 1px 8px 4px;
+  }
+  #reset:has(#different:checked) #configs label {
+    margin: 1px 0;
+  }
+  #reset:has(#different:checked) .setup section > label {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 12px;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  #reset:has(#different:checked) select {
+    min-width: 0;
+    margin: 0;
+  }
+  #reset:has(#different:checked) #presets {
+    margin-bottom: 5px;
+  }
+  #reset:has(#different:checked) #origin {
+    border: 0;
+    margin: 0;
+    padding-top: 4px;
+  }
+  #reset:has(#different:checked) #customize {
+    margin-top: 4px;
+  }
+  #reset:has(#different:checked) .setup {
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 740px) and (max-height: 715px) {
+  #reset:has(#different:checked) #colors span,
+  #reset:has(#different:checked) #origin {
+    display: none;
+  }
+  #reset:has(#different:checked) #colors label {
+    min-height: 44px;
+    place-content: center;
+  }
+  #reset:has(#different:checked) #configs label {
+    font-size: 12px;
+  }
+  #reset:has(#different:checked) #configs input {
+    padding: 5px;
+    margin-top: 0;
+  }
+  #reset:has(#different:checked) .setup section + section {
+    padding-top: 6px;
   }
 }

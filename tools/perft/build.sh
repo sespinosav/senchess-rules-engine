@@ -8,7 +8,13 @@ SRC=$ROOT/tools/perft
 mkdir -p "$OUT/v1/src" "$OUT/v1/tools/perft"
 git show v0.1.0:src/rules.rs >"$OUT/v1/src/rules.rs"
 cp "$SRC/sanchess.rs" "$OUT/v1/tools/perft/"
+mkdir -p "$OUT/v04/src/rules" "$OUT/v04/tools/perft"
+git show v0.4.0:src/rules.rs >"$OUT/v04/src/rules.rs"
+git show v0.4.0:src/rules/dead.rs >"$OUT/v04/src/rules/dead.rs"
+cp "$SRC/sanchess.rs" "$OUT/v04/tools/perft/"
 cd "$OUT"
+rustc --edition=2024 -C target-cpu=native -O -C lto v04/tools/perft/sanchess.rs -o previous
+rustc --edition=2024 -C target-cpu=native -O -C lto "$SRC/uncached.rs" -o uncached
 rustc --edition=2024 -C target-cpu=native -O -C lto v1/tools/perft/sanchess.rs -o original
 rustc --edition=2024 -C target-cpu=native -O -C lto "$SRC/sanchess.rs" -o sanchess
 (cd sf/src && clang++ -std=c++17 -mcpu=native -O3 -flto -DNDEBUG -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -DUSE_NEON_DOTPROD -I. "$SRC/stockfish.cpp" position.cpp movegen.cpp bitboard.cpp attacks.cpp -Wl,-dead_strip -o "$OUT/sf-perft")

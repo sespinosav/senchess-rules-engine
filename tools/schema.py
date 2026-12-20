@@ -109,6 +109,10 @@ defs["Board"] = obj(
     dict(
         **position,
         turn=seat,
+        status=enum(
+            "playing checkmate stalemate insufficient fivefold seventyFive deadPosition"
+        ),
+        is_checkmate=b,
         fullmove_number=n,
         halfmove_clock=n,
         moves_uci=arr(uci),
@@ -120,7 +124,8 @@ defs["Board"] = obj(
             "additionalProperties": arr(enum("threefold fiftyMove")),
         },
         claimable=arr(enum("threefold fiftyMove"))
-    )
+    ),
+    "is_checkmate status",
 )
 defs["Result"] = obj(dict(winner=nullable(enum("white black draw")), reason=reason))
 tele = dict(
@@ -140,8 +145,12 @@ defs["Game"] = obj(
         mode=mode,
         rated=val(False),
         status=enum(
-            "CREATED WAITING_FOR_OPPONENT IN_PROGRESS DRAW_OFFERED FINISHED ABORTED"
+            "CREATED WAITING_FOR_OPPONENT IN_PROGRESS DRAW_OFFERED REVIEW FINISHED ABORTED"
         ),
+        creator_color=enum("white black"),
+        finalized=b,
+        finalized_at=nullable(n),
+        revision=n,
         created_at=n,
         updated_at=n,
         started_at=nullable(n),
@@ -157,11 +166,14 @@ defs["Game"] = obj(
         ),
         move_telemetry=arr(ref("Telemetry")),
         result=ref("Result"),
-    )
+    ),
+    "creator_color finalized finalized_at revision",
 )
 defs["HotRecord"] = obj(
     dict(
         state=ref("Game"),
+        owner=s,
+        clocks=arr(ref("Clock")),
         deadline=nullable(n),
         invite=nullable(s),
         expected=nullable(actor),
@@ -170,7 +182,7 @@ defs["HotRecord"] = obj(
         idle=n,
         penalized_ply=n,
     ),
-    "penalized_ply",
+    "penalized_ply owner clocks",
 )
 auth = dict(protocol=val(1), actor_id=actor, token=s)
 room = dict(**auth, game_id=gid)
@@ -182,30 +194,32 @@ defs["Create"] = obj(
     dict(
         **auth,
         type=val("game.create"),
+        creator_color=enum("white black random"),
         initial_fen=s,
         mode=mode,
         rated=val(False),
         players=obj(dict(white=actor, black=nullable(actor)), "white black"),
         time_control=nullable(ref("Control"))
     ),
-    "actor_id token initial_fen mode rated players time_control",
+    "actor_id token creator_color initial_fen mode rated players time_control",
 )
 defs["Join"] = obj(dict(**room, type=val("game.join"), invite=s), "actor_id token")
 defs["Move"] = obj(
-    dict(**room, type=val("move.submit"), uci=uci, ply=n, client_sent_at=n),
-    "client_sent_at",
+    dict(**room, type=val("move.submit"), uci=uci, ply=n, client_sent_at=n, revision=n),
+    "client_sent_at revision",
 )
 defs["Action"] = obj(
     dict(
         **room,
         type=val("game.action"),
+        revision=n,
         intended_uci=uci,
         ply=n,
         action=enum(
             "resign offer_draw accept_draw decline_draw abort takeback_request close_analysis claim_draw"
         )
     ),
-    "intended_uci ply",
+    "intended_uci ply revision",
 )
 defs["Action"]["allOf"] = [
     {"if": {"required": ["intended_uci"]}, "then": {"required": ["ply"]}},
@@ -215,15 +229,65 @@ defs["Action"]["allOf"] = [
     },
 ]
 defs["Sync"] = obj(dict(**room, type=val("sync.request")))
+defs["Finalize"] = obj(dict(**room, type=val("game.finalize"), revision=n))
+defs["Signed"] = obj(
+    dict(
+        protocol=val(2),
+        public_key={**s, "minLength": 1752, "maxLength": 1752},
+        signature={**s, "minLength": 3228, "maxLength": 3228},
+        payload=s,
+    )
+)
+owner_game = pattern("^og_[0-9a-f-]{36}$")
+fingerprint = pattern("^[0-9a-f]{64}$")
+bound = dict(game_id=owner_game, revision=n)
+defs["OwnerPayload"] = obj(
+    dict(
+        issued_at=n,
+        nonce=pattern("^[0-9a-f]{32}$"),
+        request=dict(
+            oneOf=[
+                obj(
+                    dict(
+                        type=val("game.create"),
+                        initial_fen=s,
+                        time_control=nullable(ref("Control")),
+                    ),
+                    "initial_fen time_control",
+                ),
+                obj(dict(type=val("sync.request"), game_id=owner_game)),
+                obj(dict(type=val("move.submit"), **bound, uci=uci)),
+                obj(
+                    dict(type=val("draw.claim"), **bound, intended_uci=uci),
+                    "intended_uci",
+                ),
+                obj(dict(type=enum("game.undo game.finalize"), **bound)),
+            ]
+        ),
+    )
+)
+defs["OwnedGame"] = obj(
+    {
+        **{
+            k: v
+            for k, v in defs["Game"]["properties"].items()
+            if k not in ("players", "mode", "rated", "creator_color")
+        },
+        "game_id": owner_game,
+        "owner_id": fingerprint,
+    }
+)
 defs["Ingress"] = dict(
-    oneOf=[ref(k) for k in "Practice Create Join Move Action Sync".split()]
+    oneOf=[
+        ref(k) for k in "Practice Create Join Move Action Sync Finalize Signed".split()
+    ]
 )
 defs["Success"] = obj(
     dict(
         type=enum(
-            "game.created game.started move.accepted draw.offered draw.declined game.ended sync.state"
+            "game.created game.started move.accepted draw.offered draw.declined game.ended game.finalized sync.state"
         ),
-        game=ref("Game"),
+        game=dict(oneOf=[ref("Game"), ref("OwnedGame")]),
         server_time=n,
         actor_id=actor,
         token=s,
@@ -241,7 +305,7 @@ defs["Rejection"] = obj(
     dict(
         type=val("error"),
         code=enum(
-            "INVALID_INITIAL_FEN INVALID_TIME_CONTROL ILLEGAL_MOVE OUT_OF_TURN STALE_PLY GAME_NOT_ACTIVE GAME_ALREADY_FINISHED CLOCK_EXPIRED INVALID_ACTION UNAUTHORIZED_ACTOR ROOM_FULL LIMIT"
+            "INVALID_INITIAL_FEN INVALID_TIME_CONTROL ILLEGAL_MOVE OUT_OF_TURN STALE_PLY GAME_NOT_ACTIVE GAME_ALREADY_FINISHED CLOCK_EXPIRED INVALID_ACTION UNAUTHORIZED_ACTOR ROOM_FULL LIMIT UNAUTHORIZED_OWNER REPLAY STALE_REVISION GAME_IN_REVIEW RATE_LIMITED BAD_REQUEST UNAVAILABLE"
         ),
         game_id=nullable(gid),
         sync_fen=nullable(s),
@@ -254,7 +318,9 @@ defs["Rejection"] = obj(
 )
 defs["TransportError"] = obj(
     dict(
-        code=enum("UNAVAILABLE BAD_REQUEST LIMIT ILLEGAL_MOVE GAME_OVER INVALID_FEN"),
+        code=enum(
+            "UNAVAILABLE BAD_REQUEST LIMIT ILLEGAL_MOVE GAME_OVER INVALID_FEN UNAUTHORIZED_OWNER GAME_ALREADY_FINISHED"
+        ),
         ply=n,
     ),
     "ply",
@@ -292,6 +358,7 @@ defs["Timer"] = obj(dict(type=val("timeout"), game_id=gid))
 defs["DynamoItem"] = dict(
     oneOf=[
         obj(dict(pk=gid, kind=val("game"), game=ref("Game"))),
+        obj(dict(pk=s, kind=val("owned"), game=ref("OwnedGame"))),
         obj(
             dict(
                 pk=s,

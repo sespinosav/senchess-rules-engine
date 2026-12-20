@@ -42,7 +42,7 @@ with sync_playwright() as pl:
         assert req["uci"] == "e2e4" and req.get("token") != p.evaluate(
             "JSON.parse(sessionStorage.senchess).token"
         )
-        p.keyboard.press("Escape")
+        p.click("#back")
         p.reload()
         expect(p.locator("#turn")).to_have_text("Black to move")
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")

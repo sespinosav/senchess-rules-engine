@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rules API · Sanchess</title>
+    <link rel="icon" href="/mark.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/doc.css" />
+    <script defer src="/doc.js"></script>
+  </head>
+  <body class="guide">
+    <header>
+      <div class="wrap">
+        <img src="/mark.png" alt="" /><strong>Sanchess</strong
+        ><span class="line"></span>Rules Engine<a id="back" href="/"
+          >← Back to board</a
+        >
+      </div>
+    </header>
+    <div class="layout">
+      <nav aria-label="API sections">
+        <div class="eyebrow">API guide</div>
+        <a href="#start"
+          ><svg viewBox="0 0 24 24"><path d="M5 3v18M5 4h14l-4 5 4 5H5" /></svg
+          >Quickstart</a
+        >
+        <a href="#proof"
+          ><svg viewBox="0 0 24 24">
+            <circle cx="8" cy="9" r="5" />
+            <path d="m12 12 9 9m-6-6 3-3m0 6 3-3" /></svg
+          >Sign requests</a
+        >
+        <a href="#game"
+          ><svg viewBox="0 0 24 24">
+            <path
+              d="M3 3h18v18H3ZM3 12h18M12 3v18M7.5 5v5M5 7.5h5m1 9h8"
+            /></svg
+          >Start a game</a
+        >
+        <a href="#moves"
+          ><svg viewBox="0 0 24 24"><path d="M4 19V9h15m-5-5 5 5-5 5" /></svg
+          >Moves &amp; results</a
+        >
+        <a href="#clock"
+          ><svg viewBox="0 0 24 24">
+            <circle cx="12" cy="13" r="8" />
+            <path d="M12 8v5l4 2M9 2h6" /></svg
+          >Clocks</a
+        >
+        <a href="#errors"
+          ><svg viewBox="0 0 24 24">
+            <path d="M12 3 2 21h20ZM12 10v4m0 3v.5" /></svg
+          >Errors &amp; retries</a
+        >
+        <a href="#exchange" id="lastLink" hidden
+          ><svg viewBox="0 0 24 24">
+            <path d="m7 5-5 7 5 7M17 5l5 7-5 7M14 3l-4 18" /></svg
+          >Last board call</a
+        >
+        <a class="schema" href="/protocol.schema.json">JSON Schema ↗</a>
+      </nav>
+      <main>
+        <section id="start">
+          <div class="intro">
+            <div>
+              <div class="eyebrow">Developer guide</div>
+              <h1>Chess rules API</h1>
+              <p>
+                Send a position and a move. Get the legal replies, notation and
+                result. Your application chooses the moves.
+              </p>
+              <div class="endpoint">
+                <b>POST</b> <code>https://engine.senchess.io/v1/play</code>
+              </div>
+            </div>
+            <figure>
+              <img
+                src="/mate.svg"
+                alt="Black queen on h8 checkmates the white king on c8. Black king on c6."
+              />
+              <figcaption>4… Qh8# <span>Black wins</span></figcaption>
+            </figure>
+          </div>
+          <h2>Try a checkmate</h2>
+          <p>
+            Protocol 1 can evaluate a position without creating a game. Send
+            this example to the live referee. It stores no game and needs no
+            key.
+          </p>
+          <div class="sample">
+            <div class="bar">
+              JSON request <button id="run">Run example ▷</button>
+            </div>
+            <pre id="practice">
+{
+  "protocol": 1,
+  "fen": "2K5/7q/2k5/8/8/8/8/8 b - - 7 4",
+  "moves": [],
+  "uci": "h7h8"
+}</pre
+            >
+          </div>
+          <div class="sample">
+            <div class="bar" id="replyTitle" role="status">
+              Response · selected fields
+            </div>
+            <pre id="reply">
+{
+  "status": "checkmate",
+  "san": ["Qh8#"],
+  "in_check": true,
+  "checked_king_square": "c8",
+  "legal": []
+}</pre
+            >
+          </div>
+          <dl>
+            <dt>protocol</dt>
+            <dd>
+              The wire format. Use 1 for a calculation and 2 for games owned by
+              your application.
+            </dd>
+            <dt>fen</dt>
+            <dd>
+              The initial position, side to move, castling rights, en passant
+              square and two counters. Omit it to start normally.
+            </dd>
+            <dt>moves</dt>
+            <dd>
+              Earlier moves, in order, starting at that FEN. Include them to
+              reconstruct repetition history.
+            </dd>
+            <dt>uci</dt>
+            <dd>
+              One new move in coordinate notation. <code>e2e4</code> moves a
+              pawn. <code>a7a8q</code> promotes to a queen.
+            </dd>
+            <dt>san</dt>
+            <dd>
+              Human-readable notation. A plus means check. A hash means
+              checkmate.
+            </dd>
+            <dt>engineNs</dt>
+            <dd>
+              Nanoseconds spent on the submitted move.
+              <code>totalNs</code> includes position setup and replay. Neither
+              includes network travel.
+            </dd>
+          </dl>
+        </section>
+        <section id="proof">
+          <div class="eyebrow">Protocol 2</div>
+          <h2>Sign as the owner</h2>
+          <p>
+            Your backend holds an ML-DSA-44 key pair. The first valid signature
+            binds the game to that public key. Every read and write needs a
+            fresh signature from the same key. Your application decides who can
+            play either side.
+          </p>
+          <a class="download" href="/owner.py" download
+            >↓ Download the Python client</a
+          >
+          <p>
+            Install the dependencies and run the example on your server. It
+            creates a disposable game, plays mate, undoes it, plays it again and
+            finalizes. For real games, save the key pair in private storage
+            first. Losing it means losing access.
+          </p>
+          <pre>
+python3 -m pip install pqcrypto==0.4.0 requests
+python3 owner.py</pre
+          >
+          <h3>Build the signed envelope</h3>
+          <p>
+            Serialize <code>request</code>, a Unix timestamp in milliseconds and
+            a new random 16-byte nonce as one JSON string. Sign the exact UTF-8
+            bytes below with pure ML-DSA-44 and an empty context. The prefix
+            ends with one LF byte. Send the same string as <code>payload</code>.
+          </p>
+          <pre>
+payload = json.dumps({
+    "request": {"type": "game.create"},
+    "issued_at": time.time_ns() // 1_000_000,
+    "nonce": secrets.token_hex(16)
+}, separators=(",", ":"))
+message = b"sanchess.rules.owner.v2\n" + payload.encode()
+signature = ml_dsa_44.sign(secret, message)</pre
+          >
+          <p>
+            Use padded standard Base64 for the raw public key and signature.
+            This is the outer JSON shape with placeholders. Never send the
+            secret key.
+          </p>
+          <pre>
+{
+  "protocol": 2,
+  "public_key": "&lt;base64 public key&gt;",
+  "signature": "&lt;base64 signature&gt;",
+  "payload": "&lt;exact JSON string signed above&gt;"
+}</pre
+          >
+          <p>
+            Use HTTPS with <code>Content-Type: application/json</code> or send
+            the same envelope as a WebSocket text frame. Sign each WebSocket
+            request separately. Owner responses go only to the requesting
+            connection.
+          </p>
+          <pre>wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live</pre>
+        </section>
+        <section id="game">
+          <h2>Start a game</h2>
+          <p>
+            Use the downloaded client in the same folder. These examples share
+            the same key pair. Save the returned <code>game_id</code> and
+            <code>revision</code>.
+          </p>
+          <pre>
+from owner import ml_dsa_44, send
+
+keys = ml_dsa_44.generate_keypair()
+game = send({"type": "game.create"}, keys)
+print(game["game_id"], game["revision"])</pre
+          >
+          <h3>Start from a position</h3>
+          <p>
+            Pass <code>initial_fen</code> for a playable custom setup. A FEN
+            carries no earlier repetitions. A terminal or invalid setup returns
+            HTTP 422 with <code>INVALID_INITIAL_FEN</code>.
+          </p>
+          <pre>
+game = send({
+    "type": "game.create",
+    "initial_fen": "2K5/7q/2k5/8/8/8/8/8 b - - 7 4"
+}, keys)</pre
+          >
+          <p>
+            In the HTTP response, <code>game.board</code> holds the position.
+            The client returns the <code>game</code> field directly.
+          </p>
+          <pre>
+{
+  "type": "game.created",
+  "game": {
+    "game_id": "og_…",
+    "revision": 0,
+    "status": "IN_PROGRESS",
+    "finalized": false,
+    "clock": null
+  }
+}</pre
+          >
+        </section>
+        <section id="moves">
+          <h2>Moves &amp; results</h2>
+          <p>
+            Continue the custom game above. Submit only moves listed in
+            <code>game["board"]["legal_moves"]</code>. Every mutation takes the
+            most recent revision.
+          </p>
+          <pre>
+def update(game, command, **fields):
+    return send({
+        "type": command,
+        "game_id": game["game_id"],
+        "revision": game["revision"],
+        **fields
+    }, keys)
+
+game = update(game, "move.submit", uci="h7h8")</pre
+          >
+          <div class="flow">
+            <div>In progress<small>Submit a move</small></div>
+            <span>⇄</span>
+            <div>Review<small>Undo is available</small></div>
+            <span>→</span>
+            <div>Finalized<small>Read only</small></div>
+          </div>
+          <p>
+            After mate the board has no legal moves. The event
+            <code>game.ended</code> reports the chess result. Only
+            <code>game.finalize</code> locks the record. Here are the key fields
+            after Qh8#.
+          </p>
+          <pre>
+{
+  "status": "REVIEW",
+  "revision": 1,
+  "finalized": false,
+  "board": {"status": "checkmate", "is_checkmate": true},
+  "result": {"reason": "checkmate", "winner": "black"}
+}</pre
+          >
+          <pre>
+game = update(game, "game.undo")
+game = update(game, "move.submit", uci="h7h8")
+game = update(game, "game.finalize")
+game = send({"type": "sync.request",
+             "game_id": game["game_id"]}, keys)</pre
+          >
+          <p>
+            Undo restores the prior turn and its starting clock balance. The
+            revision keeps increasing. Finalizing an active game closes it
+            without inventing a winner. Unfinalized records expire after seven
+            days from the last write or later for long clocks. Export anything
+            you need to keep.
+          </p>
+          <h3>Claim a draw</h3>
+          <p>
+            Read <code>board.claimable</code> for current claims and
+            <code>board.claim_moves</code> for intended moves. Use
+            <code>draw.claim</code> with optional <code>intended_uci</code>. An
+            incorrect formal claim can award extra time and commit the declared
+            move.
+          </p>
+        </section>
+        <section id="clock">
+          <h2>Clocks</h2>
+          <p>
+            Omit <code>time_control</code> for unlimited play. This inner
+            request gives each side three minutes plus two seconds per move. Add
+            <code>black_config</code> for asymmetric time.
+          </p>
+          <pre>
+{
+  "type": "game.create",
+  "time_control": {
+    "type": "fischer",
+    "white_config": {
+      "initial_ms": 180000,
+      "increment_ms": 2000
+    }
+  }
+}</pre
+          >
+          <p>
+            Read <code>clock.white_ms</code>, <code>black_ms</code>,
+            <code>running_for</code> and <code>last_move_at</code> against
+            <code>server_time</code>. Sync at zero. The next signed observation
+            settles expiry and returns the result for review. The schema also
+            covers sudden death, Bronstein, simple delay, byoyomi, multistage
+            and correspondence.
+          </p>
+        </section>
+        <section id="errors">
+          <h2>Errors &amp; retries</h2>
+          <dl>
+            <dt>400 / 413</dt>
+            <dd>
+              Check JSON and size. The signed envelope is limited to 12 KiB, the
+              calculation to 8 KiB.
+            </dd>
+            <dt>403</dt>
+            <dd>
+              Verify the key, signature and timestamp within 60 seconds. A game
+              ID alone grants no access.
+            </dd>
+            <dt>409</dt>
+            <dd>
+              For a replay or stale revision, sign a fresh sync before retrying.
+              A finalized game cannot change.
+            </dd>
+            <dt>422</dt>
+            <dd>
+              Correct the starting position, clock configuration or move. Read
+              the error code.
+            </dd>
+            <dt>429</dt>
+            <dd>
+              Back off with jitter. A direct owner gets 10 requests per second
+              with a burst of 24. Source and gateway limits also apply.
+            </dd>
+          </dl>
+          <p>
+            A lost response may mean a write succeeded. Read the current state
+            first. Never blindly retry a creation or an Undo.
+          </p>
+        </section>
+        <section id="exchange" hidden>
+          <h2>Last board call</h2>
+          <p>
+            The demo website is a separate consumer. These redacted messages use
+            its guest interface. Your backend uses the signed protocol above.
+          </p>
+          <h3>Request</h3>
+          <pre id="requestJSON"></pre>
+          <h3>Response</h3>
+          <pre id="responseJSON"></pre>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

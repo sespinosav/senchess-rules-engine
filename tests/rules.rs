@@ -71,3 +71,24 @@ fn flags_consider_the_non_flagging_sides_material() {
         );
     }
 }
+
+#[test]
+fn transpositions_and_pair_counts_agree_with_full_generation() {
+    for fen in [
+        START,
+        "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+        "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+    ] {
+        let pos = Position::parse(fen).unwrap();
+        assert_eq!(pos.perft(5), pos.perft_uncached(5));
+        for m in pos.legal() {
+            let next = pos.play(&m.uci()).unwrap();
+            let replies = next
+                .legal()
+                .iter()
+                .map(|x| next.play(&x.uci()).unwrap().legal().len() as u64)
+                .sum::<u64>();
+            assert_eq!(next.perft(2), replies, "{}", next.fen());
+        }
+    }
+}

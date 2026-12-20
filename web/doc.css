@@ -1,0 +1,349 @@
+.guide {
+  background:
+    radial-gradient(ellipse 74% 600px at 65% 0, #192f50, transparent), #091124;
+}
+.guide .wrap,
+.layout {
+  width: min(1100px, 92%);
+  margin: auto;
+}
+.guide a {
+  color: var(--gold);
+  text-decoration: none;
+}
+.guide a:hover {
+  text-decoration: underline;
+}
+#back {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 76px);
+  padding: 44px 0 100px;
+}
+.guide main {
+  display: block;
+  padding: 0;
+  min-width: 0;
+  max-width: none;
+}
+.guide nav {
+  position: sticky;
+  top: 30px;
+  align-self: start;
+}
+nav .eyebrow {
+  padding: 9px 14px 16px;
+}
+.guide nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  min-height: 46px;
+  color: var(--muted);
+  border-left: 2px solid var(--edge);
+  font-size: 15px;
+}
+.guide nav [aria-current="location"] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: linear-gradient(90deg, #f5d59b14, transparent);
+}
+.guide nav .schema {
+  margin-top: 16px;
+  border: none;
+  color: var(--gold);
+}
+nav svg {
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+  width: 20px;
+  height: 20px;
+}
+.intro {
+  display: grid;
+  grid-template-columns: 1fr 190px;
+  align-items: center;
+  gap: 28px;
+  margin-bottom: 36px;
+}
+.guide h1 {
+  font-size: clamp(38px, 4.5vw, 64px);
+  margin-top: 8px;
+}
+.guide h2 {
+  font-size: 34px;
+}
+.guide h3 {
+  font-size: 20px;
+  margin: 28px 0 6px;
+}
+.guide p,
+.guide dd {
+  font-size: 16px;
+  line-height: 1.65;
+  max-width: 70ch;
+  color: #c5d2e4;
+}
+.intro p {
+  font-size: 18px;
+  margin: 8px 0 20px;
+}
+.guide figure {
+  margin: 0;
+}
+.guide figure img {
+  width: 100%;
+  padding: 5px;
+  border: 1px solid #bc9a5c;
+  border-radius: 6px;
+  display: block;
+}
+.guide figcaption,
+.endpoint,
+.bar,
+.flow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.guide figcaption,
+.bar {
+  justify-content: space-between;
+}
+.guide figcaption {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--gold);
+  margin-top: 8px;
+}
+.guide figcaption span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.guide code {
+  color: var(--gold);
+  font-size: 0.94em;
+  overflow-wrap: anywhere;
+}
+.endpoint {
+  font-size: 15px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.endpoint b,
+.bar {
+  color: #83e4c3;
+  letter-spacing: 0.055em;
+  font-size: 13px;
+}
+.endpoint code {
+  color: var(--white);
+}
+.guide section {
+  scroll-margin-top: 20px;
+}
+.guide section + section {
+  border-top: 1px solid var(--edge);
+  margin-top: 48px;
+  padding-top: 36px;
+}
+.guide h2 + .eyebrow,
+.guide .eyebrow + h2 {
+  margin-top: 8px;
+}
+.snippet,
+.sample {
+  position: relative;
+  margin: 18px 0;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #060e1e;
+}
+.sample .snippet {
+  margin: 0;
+  border: 0;
+  border-radius: 0 0 10px 10px;
+}
+.bar {
+  background: #12223c;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 10px 10px 0 0;
+  padding: 4px 18px;
+  min-height: 48px;
+  font-weight: 700;
+}
+.bar button {
+  background: var(--gold);
+  color: #091124;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.guide pre {
+  margin: 0;
+  padding: 20px 84px 20px 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 440px;
+  overflow: auto;
+  color: #dceaff;
+  background: transparent;
+  font:
+    14px/1.65 ui-monospace,
+    monospace;
+  tab-size: 2;
+}
+.guide .copy {
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  font-size: 13px;
+  color: var(--gold);
+  min-height: 44px;
+  padding: 0 10px;
+}
+.guide dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  margin: 24px 0;
+  column-gap: 20px;
+}
+.guide dt,
+.guide dd {
+  border-top: 1px solid var(--edge);
+  margin: 0;
+  padding: 12px 0;
+}
+.guide dt {
+  color: var(--gold);
+  font: 15px/1.7 monospace;
+}
+.guide .download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #a38f68;
+  border-radius: 8px;
+}
+.flow {
+  justify-content: space-around;
+  color: var(--gold);
+  padding: 20px 0;
+  text-align: center;
+  font-weight: 700;
+}
+.flow small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  margin-top: 6px;
+}
+@media (max-width: 970px) {
+  .layout {
+    display: block;
+    padding-top: 14px;
+  }
+  .guide nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+  }
+  .guide nav a {
+    border: 0;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .guide nav .eyebrow {
+    display: none;
+  }
+  .guide nav .schema {
+    margin: 0;
+  }
+}
+@media (max-width: 650px) {
+  #back {
+    font-size: 13px;
+  }
+  .guide nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .guide nav a {
+    font-size: 13px;
+    padding: 0 4px;
+  }
+  .intro {
+    grid-template-columns: 1fr 98px;
+    gap: 8px;
+    margin-bottom: 28px;
+    align-items: start;
+  }
+  .intro > div {
+    display: contents;
+  }
+  .intro .eyebrow,
+  .intro h1 {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .intro p {
+    margin: 0;
+    font-size: 15px;
+  }
+  .intro .endpoint {
+    grid-column: 1/-1;
+    grid-row: 4;
+    font-size: 13px;
+  }
+  .guide figcaption {
+    font-size: 11px;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin: 3px 0;
+  }
+  .guide h2 {
+    font-size: 28px;
+  }
+  .guide pre {
+    padding: 10px 12px 14px;
+    font-size: 13px;
+    clear: both;
+  }
+  .guide .copy {
+    position: static;
+    margin: 4px 6px 0 auto;
+    border: 0;
+  }
+  .guide dl {
+    column-gap: 10px;
+  }
+  .guide dt {
+    font-size: 12px;
+  }
+  .guide dd {
+    font-size: 14px;
+  }
+  .bar {
+    padding: 4px 10px;
+  }
+  .flow {
+    font-size: 13px;
+    gap: 5px;
+  }
+}

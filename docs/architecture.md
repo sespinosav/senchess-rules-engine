@@ -1,4 +1,4 @@
-# Sanchess Rules Engine 0.4 · architecture and game lifecycle
+# Sanchess Rules Engine 0.5 · architecture and game lifecycle
 
 [Play](https://engine.senchess.io) · [Command dictionary](contract.md) · [Examples](examples.json) · [Implementation plan](implementation.md)
 
@@ -15,10 +15,18 @@ The browser can preview a move immediately because the last confirmed position a
 | Route 53, ACM, API Gateway | HTTPS for senchess.io and engine.senchess.io. The separate WebSocket API holds client sockets. Its live stage handles $connect, $disconnect and $default. Application commands share the default message route. |
 | senchess-engine-v1 | Static board, styles, sprites and health over the HTTP default route. |
 | senchess-delivery | POST /v1/play and socket messages. Validate the envelope, run stateless Rust locally or invoke the private room coordinator. Responses travel back on the requesting transport. Push peer snapshots with [post_to_connection](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html). |
-| senchess-referee | A VPC Lambda runs [room coordination](../rooms/hot.py) and a local [Rust process](../src/bin/referee.rs). The coordinator verifies seats. Rust receives positions, moves and time data only. A warm process is an optimization. No Lambda owns a room. |
+| senchess-referee | A VPC Lambda runs [room coordination](../rooms/hot.py) and a local [Rust process](../src/bin/referee.rs). The private adapter verifies signed operations. Its demo branch also checks seats. The chess library receives position, moves and time data only. A warm process is an optimization. No Lambda owns a room. |
 | ElastiCache for Valkey | Private primary and replica in separate zones. Transit and storage encryption, no eviction, automatic failover. Security groups restrict access to the referee. The non-VPC delivery function handles AWS API calls to avoid a NAT gateway. |
 | SQS, EventBridge, senchess-cpu, senchess-sweep | Schedule short clock deadlines and retry due timers and archives. No queue may inject a move. |
 | DynamoDB, Streams, senchess-analytics, S3, Glue, Athena | Transactional game, history records. A stream worker produces private Snappy Parquet by UTC completion date and mode. |
+
+## Signed owner path
+
+![Owner request lifecycle](diagrams/ownership.svg)
+
+The [owner protocol](ownership.md) accepts consumer-signed envelopes on both transports. The private coordinator checks the source bucket, verifies the exact signed bytes through a dedicated Rust adapter and atomically checks time, nonce and per-key limits in Valkey. The [owner dispatcher](../rooms/owned.py) gates both reads and writes against the stored fingerprint. It has no seat enrollment or peer fan-out. The game key starts with og_. Clock flags are settled on observation. A private DynamoDB row keyed by owner and game preserves the finalized snapshot outside the hot cache. The export worker skips this row type.
+
+The test site is its own consumer. Its delivery Lambda loads one encrypted demo signing seed from Parameter Store with a scoped role. A different message prefix, pinned public key, gm_ namespace and the board adapter keep guest credentials separate from direct owner games. The following diagrams describe this demo path.
 
 ## From request to state
 
@@ -38,7 +46,7 @@ Black <- game.started|<--------------------|                       |
 White <- WS push ----|    public game only                         |
 ```
 
-Create issues a gm_ UUID and a new gst_ UUID and bearer token unless valid existing credentials are supplied. The creator plays White. In free play the creator plays both colors. A custom position can begin with Black, regardless of who controls that side. A two-seat invitation grants only the vacant black seat and is consumed on join. The private wrapper stores the invite, expected actor, peers, disconnect deadlines, idle deadline and game state. Tokens live separately under actor keys. An actor ID alone never authenticates a returning player. The UI puts the invite in a URL fragment and removes it on join. Keep invites private until consumed.
+Create issues a gm_ UUID and a new gst_ UUID and bearer token unless valid existing credentials are supplied. The creator chooses White, Black or a server-randomized color. In free play the creator plays both colors. A custom position can begin with Black, regardless of who controls that side. A two-seat invitation grants only the vacant seat and is consumed on join. The private wrapper stores the invite, expected actor, peers, disconnect deadlines, idle deadline and game state. Tokens live separately under actor keys. An actor ID alone never authenticates a returning player. The UI puts the invite in a URL fragment and removes it on join. Keep invites private until consumed.
 
 ```text
 Board -- move.submit (game, seat, expected ply, UCI) --> delivery
@@ -68,10 +76,11 @@ Client B -> move.submit c7c5 -> referee -> white to move
 deadline <= 15 min -> delayed SQS message --+
 EventBridge each minute -> due ZSET scan --+-> tick -> TIME -> check earliest deadline
 any incoming command ----------------------+                   |
-                                           expired -> game.ended -> archive
+                                           expired -> game.ended -> REVIEW
                                            early   -> keep current deadline
 
-close / mate / draw / flag -> terminal CAS + pending_archive
+close / mate / draw / flag -> REVIEW -> undo returns to play
+owner game.finalize -> immutable CAS + pending_archive
     -> DynamoDB transaction -> acknowledgement -> 24 h hot retention
             | failure -> minute sweep retries with same game key
             +-> INSERT stream -> Parquet -> projected Athena table
@@ -88,7 +97,7 @@ CREATED is transient within creation. Guards are evaluated against authenticated
 | Current | Event | Guard | Next | Emission |
 |---|---|---|---|---|
 | Absent | game.create | Playable standard or supplied FEN, valid configuration and seats | CREATED | Internal only |
-| CREATED | Initialize two seats | Black seat vacant | WAITING_FOR_OPPONENT | game.created, private invite |
+| CREATED | Initialize two seats | One vacant seat | WAITING_FOR_OPPONENT | game.created, private invite |
 | CREATED | Initialize solo | Playable position | IN_PROGRESS | game.created |
 | WAITING_FOR_OPPONENT | game.join | Valid invite, authorized distinct seat | IN_PROGRESS | game.started |
 | IN_PROGRESS | move.submit | Legal, timely, correct ply, nonterminal | IN_PROGRESS | move.accepted |
@@ -96,19 +105,20 @@ CREATED is transient within creation. Guards are evaluated against authenticated
 | DRAW_OFFERED | decline_draw | Opposite seat declines | IN_PROGRESS | draw.declined |
 | DRAW_OFFERED | move.submit | Recipient plays a legal nonterminal move | IN_PROGRESS | move.accepted, offer cleared |
 | DRAW_OFFERED | move.submit | Sender plays a legal nonterminal move | DRAW_OFFERED | move.accepted, offer retained |
-| DRAW_OFFERED | accept_draw | Opposite seat after both colors moved | FINISHED | game.ended, draw_agreement |
-| IN_PROGRESS | takeback_request | Untimed free play with history | IN_PROGRESS | sync.state |
+| DRAW_OFFERED | accept_draw | Opposite seat after both colors moved | REVIEW | game.ended, draw_agreement |
+| IN_PROGRESS or REVIEW | takeback_request | Free play with history and current revision | IN_PROGRESS | sync.state |
 | Any started active state | Incorrect formal claim | Authorized, current ply, valid intended move if given | Result of declared move or same board, offer in two-seat play | claim_rejected and penalty_ms on the reply |
-| Any started active state | Legal terminal move, claim_draw, resign, flag or abandonment | Rules verdict, current or intended claim by moving seat, authorized resignation or due deadline | FINISHED | game.ended |
-| Any active free play | close_analysis or idle | Player closes or untimed idle reaches 24 h | FINISHED | game.ended, analysis_closed |
-| Any nonterminal room | abort or idle | Fewer than two plies for explicit abort, or 24 h idle without a clock deadline outside free play | ABORTED | game.ended, abort |
+| Any started active state | Legal terminal move, claim_draw, resign, flag or abandonment | Rules verdict, current or intended claim by moving seat, authorized resignation or due deadline | REVIEW | game.ended |
+| Any active free play | close_analysis or idle | Player closes or untimed idle reaches 24 h | REVIEW | game.ended, analysis_closed |
+| Any nonterminal room | abort or idle | Fewer than two plies for explicit abort, or 24 h idle without a clock deadline outside free play | REVIEW | game.ended, abort |
 | Any active state | Disconnect or rebind | Current socket or valid credentials | Same until grace expiry | Presence snapshot or sync.state |
-| FINISHED or ABORTED | sync.request or mutation | Authorized within retention | Unchanged | sync.state or GAME_ALREADY_FINISHED |
+| IN_PROGRESS or REVIEW | game.finalize | Free play or the invitation creator after a result, matching revision | FINISHED | game.finalized |
+| FINISHED or legacy ABORTED | sync.request or mutation | Authorized within retention | Unchanged | sync.state or GAME_ALREADY_FINISHED |
 | Any | Invalid start, seat, action, move, turn or ply | Guard fails | Unchanged or absent | [Error contract](contract.md#rejections-and-recovery) |
 
 ## Archive and analytics
 
-The entire terminal game is stored at pk = game_id in senchess-history. Query the actor-history GSI by actor_id and ended_at for history. One row per distinct participant prevents duplicate solo entries. The game and history rows share one conditional TransactWriteItems operation. A game already written is acknowledged without inserting another archive. No rankings are computed.
+The finalized demo game is stored at pk = game_id in senchess-history. Query the actor-history GSI by actor_id and ended_at for history. One row per distinct participant prevents duplicate solo entries. The game and history rows share one conditional TransactWriteItems operation. A game already written is acknowledged without inserting another archive. No rankings are computed.
 
 Only game rows produce Parquet. Object keys end in the game ID, making stream replay overwrite the same object. An empty game has one metadata row with null ply. Partition filtering bounds reads. The following query counts games separately from moves.
 

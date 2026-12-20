@@ -2,12 +2,17 @@
 
 [Open the board](https://engine.senchess.io) · [Examples with real responses](examples.json) · [Field dictionary](contract.md) · [Schema](protocol.schema.json)
 
+For integrations, follow the [interactive guide](https://engine.senchess.io/doc) and [signed owner API](ownership.md). The guest examples below use the website consumer.
+
 ## Try the test board
 
 1. The initial board is untimed. Choose **Clock** above the board on a phone or beside it on a larger display. Choose **3 + 2**, **5 + 3**, **10 min**, or select a clock type and enter your own values. Confirm with **Start game**. A clock change starts a new session from the displayed position. It does not change an active game's time control.
 2. For a custom game, open **Position / FEN**. Use **Paste FEN** to jump to the input or clear the board, select pieces and place them. Include both kings. Choose the side to move and any castling rights. Choose **Start as → Choose opponent & clock…** to configure the clock after loading the position.
 3. Select a piece and a marked destination. A gray origin and a moving, translucent piece show that confirmation is pending. The last confirmed history stays intact. A rejected move restores the board. Use **Sound** to mute or enable cues.
 4. Open **API** to inspect the latest request and response. Credentials and invitations are hidden. Refreshing the same tab can recover an active session.
+
+5. Choose **White**, **Black** or **Random**. In free play this sets orientation. In an invitation it assigns a seat.
+6. Paste `2K5/7q/2k5/8/8/8/8/8 b - - 7 4` and move h7 to h8. Expect **Checkmate** and **Black wins**. Try **Undo**, repeat the move and confirm **Finalize game**. The board stays readable and cannot be edited again.
 
 ## Start from the standard position
 

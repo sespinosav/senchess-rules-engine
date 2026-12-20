@@ -38,3 +38,23 @@ Keep Clock and Sound visible next to the turn status, before the board on narrow
 Animate the piece from source to destination without delaying submission. While the server decides, leave a gray translucent silhouette at the origin and render a muted destination over a gold square. The temporary origin is not announced as a real piece. Confirmation removes the silhouette and restores the piece color. Rollback restores the last confirmed state. A checked king has a red square, an exclamation mark and an accessible check label. Respect reduced motion. The Sound toggle persists locally. Synthesize short cues after confirmation, with distinct move, capture, castling, check, ending and rejection sounds.
 
 The draw dialog lists only server-confirmed current and prospective rights. An intended declaration does not animate a move. A correct claim leaves the board unchanged. Test all three viewport widths with the feedback regression script.
+
+## 0.5 · Review, setup and API
+
+The supplied Free play screenshot shows Qh8# alongside a turn prompt. A board
+redraw must preserve Checkmate and Black wins through flip, Escape and reload.
+Keep Undo next to New game. Separate Finalize with a confirmation that names
+the permanent loss of Undo. A failed or stale operation restores the last
+acknowledged position. Starting another board never silently locks the old one.
+
+The supplied laptop screenshot cuts off Start game. Pair mode, three native
+radio choices with piece silhouettes, and position on the left with time
+presets and side-specific fields on the right. On phones stack the groups with
+a reachable action bar. Free play uses color for orientation. In invitations it
+assigns the creator's seat. Keep gold selection, native focus and 44px actions.
+
+API opens /doc in the same tab. A real example of Qh8# connects a miniature
+board to the wire fields. Keep the last redacted exchange separate from the
+owner tutorial. Use the current typography, inline original symbols and a
+short linked index. Verify keyboard, retry, narrow reflow and contrast at
+390×844, 1366×700 and 1876×951 in the site's single English theme.

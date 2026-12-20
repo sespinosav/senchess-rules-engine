@@ -2,7 +2,7 @@
 
 The [FIDE Laws of Chess](https://handbook.fide.com/chapter/E012023) define when play ends. The API separates automatic outcomes, claims by the side to move and decisions that need evidence outside a digital position.
 
-| Article | Behavior in 0.4 | Evidence and boundary |
+| Article | Behavior in 0.5 | Evidence and boundary |
 |---|---|---|
 | 1–3 | Standard board, legal moves, checks, king safety, castling, promotion and en passant | [Perft](../tests/rules.rs) and [reference comparison](../tests/differential.py). FEN checks structure and local legality. Arbitrary history before a supplied FEN is unavailable. |
 | 4 | Only submitted UCI moves are binding. Selecting a piece in the UI is a preview. | Physical touch, adjustment and release require observation. A digital click is not evidence of a physical touch. |

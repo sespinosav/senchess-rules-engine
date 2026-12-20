@@ -1,6 +1,7 @@
 """Run from repo root with AWS credentials and the verified artifact directory in BUILD."""
 
 from pathlib import Path
+import secrets, base64, subprocess, hashlib
 import io, json, time, os, boto3, zipfile, sys
 from botocore.exceptions import ClientError
 
@@ -53,6 +54,25 @@ edge = [
         arn("execute-api", f"{ws}/live/POST/@connections/*"),
     ),
 ]
+
+
+parameter = "/senchess/board/ml-dsa-44"
+
+
+def board_owner():
+    ssm = s.client("ssm")
+    try:
+        seed = ssm.get_parameter(Name=parameter, WithDecryption=True)["Parameter"][
+            "Value"
+        ]
+    except ssm.exceptions.ParameterNotFound:
+        seed = base64.b64encode(secrets.token_bytes(32)).decode()
+        ssm.put_parameter(Name=parameter, Type="SecureString", Value=seed, Tags=tags)
+    msg = json.dumps(dict(proof="sign", seed=seed, message="public key identification"))
+    proof = json.loads(
+        subprocess.check_output(["target/release/referee"], input=msg.encode())
+    )
+    return hashlib.sha256(base64.b64decode(proof["public_key"])).hexdigest()
 
 
 def deploy(name, handler, files, policy, mem=512, timeout=15, vpc=False, base=None):
@@ -122,7 +142,7 @@ def deploy(name, handler, files, policy, mem=512, timeout=15, vpc=False, base=No
         Runtime="python3.12",
         Environment={
             "Variables": (
-                {"CACHE": o["Endpoint"]}
+                {"CACHE": o["Endpoint"], "BOARD_OWNER": board_owner()}
                 if vpc
                 else {"QUEUE": o["Jobs"], "SOCKET": socket, "BUCKET": bucket}
             )
@@ -188,17 +208,31 @@ if "hot" in tasks:
     deploy(
         "referee",
         "hot.handler",
-        ["engine.py", "hot.py", "store.lua", "read.lua"],
+        [
+            "engine.py",
+            "proof.py",
+            "owned.py",
+            "game.py",
+            "hot.py",
+            "limit.lua",
+            "store.lua",
+            "read.lua",
+        ],
         [],
         vpc=True,
     )
 if "edge" in tasks:
-    deploy("delivery", "edge.handler", ["edge.py", "engine.py"], edge)
+    deploy(
+        "delivery",
+        "edge.handler",
+        ["edge.py", "engine.py", "proof.py"],
+        edge + [rule("ssm:GetParameter", arn("ssm", "parameter" + parameter))],
+    )
 if "timers" in tasks:
     deploy(
         "cpu",
         "edge.worker",
-        ["edge.py", "engine.py"],
+        ["edge.py", "engine.py", "proof.py"],
         edge
         + [rule("sqs:ReceiveMessage sqs:DeleteMessage sqs:GetQueueAttributes", queue)],
         512,
@@ -222,7 +256,7 @@ if "lake" in tasks:
         base="arrow.zip",
     )
 if "sweep" in tasks:
-    deploy("sweep", "edge.sweep", ["edge.py", "engine.py"], edge, 512, 60)
+    deploy("sweep", "edge.sweep", ["edge.py", "engine.py", "proof.py"], edge, 512, 60)
 if "wire" in tasks:
     for name in [
         "senchess-referee",

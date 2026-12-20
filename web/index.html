@@ -14,7 +14,7 @@
       <div class="wrap">
         <img src="/mark.png" alt="" /><strong>Sanchess</strong
         ><span class="line"></span>Rules Engine
-        <button id="inspect" aria-label="Inspect API requests">API</button
+        <a id="inspect" href="/doc" aria-label="API documentation">API</a
         ><span id="connection" role="status">Connecting</span>
       </div>
     </header>
@@ -68,7 +68,8 @@
             <div>Black <b id="blackTime"></b></div>
           </div>
           <div id="roomActions">
-            <button id="share" hidden>Copy invitation</button
+            <button id="finalize" hidden>Finalize game</button
+            ><button id="share" hidden>Copy invitation</button
             ><button id="resign" hidden>Resign</button
             ><button id="offer" hidden>Offer draw</button
             ><button id="accept" hidden>Accept</button
@@ -151,11 +152,12 @@
                 <option value="settings">Choose opponent &amp; clock…</option>
               </select></label
             >
-            <p id="problem" role="alert"></p>
+
             <p id="leaving"></p>
           </div>
         </div>
         <div class="actions">
+          <p id="problem" role="alert"></p>
           <button type="button" class="cancel">Cancel</button
           ><button class="primary">Load position</button>
         </div>
@@ -166,38 +168,87 @@
       <div id="options"></div>
       <button class="cancel">Cancel</button>
     </dialog>
-    <dialog id="reset">
-      <h2>New game</h2>
-      <p id="origin">Standard starting position</p>
-      <button id="customize">Edit position / FEN</button>
-      <label
-        >Play mode<select id="mode">
-          <option value="free_play">Free play · both sides</option>
-          <option value="pvp">Invite a friend · White</option>
-        </select></label
-      >
-      <label
-        >Clock<select id="clockType">
-          <option value="unlimited">Untimed</option>
-          <option value="sudden_death">Sudden death</option>
-          <option value="fischer">Fischer · increment</option>
-          <option value="bronstein">Bronstein · refund</option>
-          <option value="simple_delay">US delay</option>
-          <option value="byoyomi">Byoyomi</option>
-          <option value="multistage">Classical · stages</option>
-          <option value="correspondence">Correspondence</option>
-        </select></label
-      >
-      <div id="presets" aria-label="Time presets">
-        <button data-clock="0">Untimed</button
-        ><button data-clock="180">3 + 2</button
-        ><button data-clock="300">5 + 3</button
-        ><button data-clock="600">10 min</button>
+    <dialog id="reset" aria-labelledby="newTitle">
+      <h2 id="newTitle">New game</h2>
+      <div class="setup">
+        <section aria-label="Board setup">
+          <label
+            >Play mode<select id="mode">
+              <option value="free_play">Free play · both sides</option>
+              <option value="pvp">Invite a friend</option>
+            </select></label
+          >
+          <fieldset id="colors">
+            <legend id="sideTitle">Board perspective</legend>
+            <label
+              ><input type="radio" name="color" value="white" checked /><span
+                id="whitePiece"
+              ></span
+              >White</label
+            >
+            <label
+              ><input type="radio" name="color" value="black" /><span
+                id="blackPiece"
+              ></span
+              >Black</label
+            >
+            <label
+              ><input type="radio" name="color" value="random" /><span
+                ><svg viewBox="0 0 36 36" aria-hidden="true">
+                  <rect
+                    x="4"
+                    y="4"
+                    width="28"
+                    height="28"
+                    rx="7"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <path
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-width="4"
+                    d="M11 11h.1M25 11h.1M18 18h.1M11 25h.1M25 25h.1"
+                  /></svg></span
+              >Random</label
+            >
+          </fieldset>
+          <p id="sideHelp">Move both sides. Your color starts at the bottom.</p>
+          <p id="origin">Standard starting position</p>
+          <button id="customize">Edit position / FEN</button>
+        </section>
+        <section aria-label="Time control">
+          <label
+            >Clock<select id="clockType">
+              <option value="unlimited">Untimed</option>
+              <option value="sudden_death">Sudden death</option>
+              <option value="fischer">Fischer · increment</option>
+              <option value="bronstein">Bronstein · refund</option>
+              <option value="simple_delay">US delay</option>
+              <option value="byoyomi">Byoyomi</option>
+              <option value="multistage">Classical · stages</option>
+              <option value="correspondence">Correspondence</option>
+            </select></label
+          >
+          <div id="presets" aria-label="Time presets">
+            <button data-clock="0">Untimed</button
+            ><button data-clock="180">3 + 2</button
+            ><button data-clock="300">5 + 3</button
+            ><button data-clock="600">10 min</button>
+          </div>
+          <div id="configs"></div>
+          <p id="untimedHelp">
+            No time limit. Choose a preset or set a custom clock for each side.
+          </p>
+        </section>
       </div>
-      <div id="configs"></div>
-      <p id="startError" role="alert"></p>
-      <p>Starting a new game closes solo play or resigns an active match.</p>
+
+      <p id="switchNote">
+        This replaces your current board without finalizing it.
+      </p>
       <div class="actions">
+        <p id="startError" role="alert"></p>
         <button class="cancel">Cancel</button
         ><button id="confirm" class="primary">Start game</button>
       </div>
@@ -211,33 +262,16 @@
       <div id="claimOptions"></div>
       <button class="cancel">Cancel</button>
     </dialog>
-    <dialog id="api">
-      <div class="apihead">
-        <h2>Engine API</h2>
-        <button class="cancel">Close</button>
-      </div>
+    <dialog id="lock" aria-labelledby="lockTitle">
+      <h2 id="lockTitle">Finalize this game?</h2>
       <p>
-        POST /v1/play · Last request and response. Private credentials are
-        hidden.
+        This permanently locks the position, result and clock. You can still
+        view the game, but Undo and all other changes will be disabled.
       </p>
-      <details open>
-        <summary>How to read a request</summary>
-        <p>
-          <b>protocol</b> selects version 1 of the JSON format.
-          <b>type</b> selects the command. <b>initial_fen</b> sets the starting
-          position. Omit it for a standard board.
-        </p>
-        <p>
-          <b>moves</b> is the ordered list of earlier moves in stateless
-          practice. Rooms store this list for you. <b>ply</b> counts individual
-          turns, starting at 0. <b>uci</b> is one move, such as e2e4 or a7a8q.
-          <b>clock: null</b> means untimed.
-        </p>
-      </details>
-      <h3>Request</h3>
-      <pre id="requestJSON"></pre>
-      <h3>Response</h3>
-      <pre id="responseJSON"></pre>
+      <div class="actions">
+        <button class="cancel" autofocus>Cancel</button
+        ><button class="primary" id="lockNow">Finalize game</button>
+      </div>
     </dialog>
   </body>
 </html>

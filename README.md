@@ -1,6 +1,6 @@
 # Sanchess Rules Engine
 
-[Play on engine.senchess.io](https://engine.senchess.io) · [Quickstart](docs/quickstart.md) · [API guide](docs/contract.md) · [Real payloads and responses](docs/examples.json) · [JSON Schema](docs/protocol.schema.json)
+[Play on engine.senchess.io](https://engine.senchess.io) · [Quickstart](docs/quickstart.md) · [Interactive API guide](https://engine.senchess.io/doc) · [Signed owner API](docs/ownership.md) · [Real payloads and responses](docs/examples.json) · [JSON Schema](docs/protocol.schema.json)
 
 **Sanchess Rules Engine is the standard chess rules engine.** It validates positions and submitted moves, enumerates legal continuations, adjudicates results and computes clocks. The caller chooses every move. For the standalone Rust library use `default-features = false`. Its inputs are independent of accounts, skill level, opponent software, transport and AWS.
 
@@ -13,6 +13,14 @@ The website is a test board. Its HTTP and WebSocket adapters can hold a session 
 [![How a move travels through AWS](docs/architecture.png)](docs/architecture.md)
 
 [Architecture and state machine](docs/architecture.md) · [Full-size diagram](docs/architecture.svg) · [Implementation and deployment](docs/implementation.md) · [UI specification](DESIGN.md) · [Perft benchmarks](docs/benchmarks.md) · [Research](docs/research.md)
+
+## Who owns the game?
+
+A consumer signs creation with **ML-DSA-44**. That public key owns the game. Every read, move, claim, undo and permanent close needs a new signature. The caller controls both colors and any player authorization. The Rust rules library never sees identities. [Python client](web/owner.py) · [Verification code](src/bin/referee/proof.rs) · [Threat model and wire format](docs/ownership.md)
+
+![Signed request, verified owner and lifecycle](docs/diagrams/ownership.svg)
+
+**Checkmate stops play. Finalize locks the record.** After Qh8#, the board reports `is_checkmate: true`, the winner is Black and the session enters REVIEW. Undo restores the prior turn and clock. Only a revision-matched `game.finalize` marks the game FINISHED and read-only. The UI asks for confirmation. New game leaves the previous game unfinalized. [Play the exact position](https://engine.senchess.io/doc#start)
 
 ## Inside one move
 
@@ -28,7 +36,7 @@ The diagram above shows the deployed test service. The seven detail views below 
 
 ![Preview e2e4 locally and verify the request at the service boundary](docs/diagrams/turn.svg)
 
-The browser previews e2e4 only if it appears in the last confirmed legal list. A gray piece marks the move until the reply. The delivery Lambda checks the version, command fields and size. For a stateless request it runs the Rust evaluator locally. For a room it calls a private Lambda that verifies the credential, seat, expected ply and deadline. Only position data, moves and clock inputs cross into the Rust process. [Delivery](rooms/edge.py) · [Private coordinator](rooms/hot.py) · [Rust bridge](src/bin/referee.rs)
+The browser previews e2e4 only if it appears in the last confirmed legal list. A gray piece marks the move until the reply. The delivery Lambda checks the version, command fields and size. For a stateless request it runs the Rust evaluator locally. For a room it calls a private Lambda that verifies the credential, seat, expected ply and deadline. The Rust transport binary verifies signatures separately from the chess library. [Delivery](rooms/edge.py) · [Private coordinator](rooms/hot.py) · [Rust bridge](src/bin/referee.rs)
 
 ### 3. Calculate legality in Rust
 
@@ -40,7 +48,7 @@ In this example White's rook on e2 blocks the black rook's attack on the king. M
 |---|---|
 | Twelve 64-bit bitboards | A bit represents one square. A single bitwise operation intersects a piece's attacks with occupancy or a set of allowed destinations. |
 | Compile-time attack masks and BETWEEN | Precompute lines, pawn attacks, king steps, knight jumps and squares between aligned endpoints. Count blockers on king rays once to identify pins and check evasions. |
-| Hyperbola Quintessence | Subtract the origin bit along a masked line in both bit orders. Borrow propagation identifies squares up to the first blocker in each direction. This avoids a loop over individual squares. |
+| [Magic bitboards](src/rules/sliders.rs) | Build rook and bishop attacks at compile time with Hyperbola Quintessence. At runtime a masked multiplication and shift index the exact attack set. Every occupancy subset is checked for collisions during compilation. |
 | Specialized legality checks | King moves test the resulting occupancy. En passant can remove two blockers, so Rust checks the resulting position explicitly. Double check leaves only king moves. |
 | Exact reversible history | Discard earlier positions after a pawn move, capture or loss of castling rights. Compare complete normalized boards to adjudicate repetitions. Zobrist keys identify positions for diagnostics. A matching hash alone cannot award a draw. |
 | Reused move buffers | Swap two vectors during replay to avoid allocating a new reply list on every ply. For perft only, count final destinations with population counts, treating each promotion choice separately. |
@@ -67,26 +75,45 @@ The delivery Lambda returns SAN, FEN, legal replies and the current clock. API G
 
 ![DynamoDB transactions, stream export and partitioned analytics](docs/diagrams/archive.svg)
 
-After a test session ends, **DynamoDB** stores the result and participant history conditionally. A stream invokes the export Lambda. It writes a Parquet object to **S3** under the game's end date and mode. **Glue** defines the projected partitions for **Athena**. The library does no database work. [Export code](rooms/lake.py) · [Catalog](infra/catalog.py) · [Recovery and limits](docs/implementation.md)
+After the test board explicitly finalizes a session, **DynamoDB** stores the result and participant history conditionally. A stream invokes the export Lambda. It writes a Parquet object to **S3** under the game's end date and mode. **Glue** defines the projected partitions for **Athena**. The library does no database work. [Export code](rooms/lake.py) · [Catalog](infra/catalog.py) · [Recovery and limits](docs/implementation.md)
 
 ## How fast is the generator?
 
-Median millions of legal leaves per second, same Apple A18 Pro host, one process at a time, one warm-up and nine measured rounds per implementation. All 216 timed answers matched the expected counts. Larger is faster.
+**Sanchess 0.5 led all four fixtures in this run.** Median millions of legal leaves per second on the same Apple A18 Pro host, one worker and one process at a time, one warm-up and nine measured rounds. All 252 timed answers matched. Higher is faster.
 
 | Implementation | Start D5 | Kiwipete D4 | Endgame D6 | Promotion D5 |
 |---|---:|---:|---:|---:|
-| GigaChess | 882.8 | 1334.2 | 810.2 | 1136.9 |
-| Sanchess Rules Engine 0.4 | 505.0 | 807.1 | 516.0 | 698.0 |
-| Stockfish | 250.4 | 306.2 | 202.4 | 259.7 |
-| Disservin | 323.5 | 387.1 | 316.1 | 365.0 |
-| Ethereal | 38.3 | 38.2 | 39.8 | 35.5 |
-| Senchess 0.1 | 53.2 | 52.8 | 45.6 | 49.5 |
+| Sanchess Rules Engine 0.5 | 967.4 | 1519.8 | 1280.4 | 1309.7 |
+| Sanchess 0.5 without subtree cache | 953.1 | 1570.3 | 819.4 | 1355.6 |
+| Sanchess 0.4 | 516.0 | 839.8 | 540.2 | 758.1 |
+| GigaChess | 910.8 | 1406.2 | 865.1 | 1185.4 |
+| Stockfish | 261.4 | 325.0 | 214.1 | 272.2 |
+| Disservin | 340.2 | 402.8 | 330.5 | 375.8 |
+| Ethereal | 39.9 | 39.8 | 42.2 | 38.0 |
 
-In this run Sanchess counted the starting tree about **2.02× as fast as Stockfish** and the promotion tree **2.69× as fast**. GigaChess led all four fixtures. Sanchess bulk-counts final destinations while the Stockfish driver uses its own perft traversal. This measures the complete counting paths. It cannot establish an advantage in playing strength, full adjudication, Lambda duration or network latency.
+The opening improved **1.87× over 0.4** and **3.70× over Stockfish** in this comparison. The previous version recomputed sliding rays for each destination, lost its parallel pawn count on irrelevant en passant targets and recursed through the last two levels. The new generator specializes by color and piece, looks up attacks, tests castling within the king danger mask and counts the last two plies directly.
 
-[Raw 0.4 timings](docs/perft-0.4.csv) · [Methods and pinned revisions](docs/benchmarks.md) · [Reproduce the comparison](tools/perft/compare.py)
+For depth five and above, the default perft path reuses identical two-ply subtrees within that call. The cache is empty at the start of each measurement. GigaChess led the uncached endgame comparison. Kiwipete uses no subtree cache in either build, so its timing spread illustrates run-to-run noise. These are legal tree counts on four fixtures. They measure neither Web latency nor playing strength.
 
-## Start a game with JSON
+[Raw 0.5 timings](docs/perft-0.5.csv) · [Methods and pinned revisions](docs/benchmarks.md) · [Reproduce the comparison](tools/perft/compare.py)
+
+**Live board latency** was 5.4 ms median to preview and 140 ms median for HTTP confirmation across [30 moves](docs/browser-0.5.csv). [Interactive guide](https://engine.senchess.io/doc) · [Screenshots and usability checks](docs/engineering/audit-ux-2026-12-20.md)
+
+## Start a signed game
+
+Install `pqcrypto==0.4.0` and `requests`. Run the following from the repository root. Keep the same key pair in secure storage in production. This short example uses a disposable pair.
+
+```python
+from web.owner import ml_dsa_44, send
+
+keys = ml_dsa_44.generate_keypair()
+game = send({"type":"game.create"}, keys)
+game = send({"type":"move.submit", "game_id":game["game_id"],
+             "revision":game["revision"], "uci":"e2e4"}, keys)
+print(game["board"]["moves_san"])
+```
+
+## Try the website guest adapter with JSON
 
 ```sh
 curl -sS https://engine.senchess.io/v1/play -H 'Content-Type: application/json' \
@@ -99,7 +126,7 @@ Save the returned `game.game_id`, `actor_id` and private `token`. Send this next
 {"protocol":1,"type":"move.submit","game_id":"<game_id>","actor_id":"<actor_id>","token":"<token>","ply":0,"uci":"e2e4"}
 ```
 
-Expect `move.accepted`, `ply: 1`, `san: "e4"`, legal replies for Black and `clock: null`. Send the same commands as JSON text over `wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live`. Use `sync.request` to resume. Reopening the same tab uses session storage. Completed rooms are archived, including free play. Closing a tab does not immediately close a room.
+Expect `move.accepted`, `ply: 1`, `san: "e4"`, legal replies for Black and `clock: null`. Send the same commands as JSON text over `wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live`. Use `sync.request` to resume. Reopening the same tab uses session storage. Only explicit finalization archives a session. Closing a tab does not immediately close a room.
 
 ### Calculate without opening a room
 
@@ -126,6 +153,11 @@ cargo run --locked --release --example bench
 cargo build --locked --release --example replay
 python tests/differential.py
 python tools/schema.py
+cargo build --release --locked --bin referee
+python tests/guard.py
+python tests/ownership.py
+python tests/review.py
+python tests/invitations.py
 python tests/rooms.py
 python tests/claims.py
 python tests/feedback.py

@@ -1,6 +1,6 @@
 # Sanchess Rules Engine · design and performance investigation
 
-> Historical experiments from the first release. For the current generator, see the [0.4 measurements](benchmarks.md) and [rules coverage](adjudication.md).
+> Historical experiments from the first release. For the current generator, see the [0.5 measurements](benchmarks.md) and [rules coverage](adjudication.md).
 
 ## What this release measures
 
