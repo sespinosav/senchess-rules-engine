@@ -1,6 +1,6 @@
 # Senchess Rules Engine
 
-[Release 1.0.0](docs/release-1.0.md) · [Play on engine.senchess.io](https://engine.senchess.io) · [Quickstart](docs/quickstart.md) · [Interactive API guide](https://engine.senchess.io/doc) · [Signed owner API](docs/ownership.md) · [Real payloads and responses](docs/examples.json) · [JSON Schema](docs/protocol.schema.json)
+[Release 1.0.1](https://github.com/sespinosav/senchess-rules-engine/releases/tag/v1.0.1) · [MIT license](#license-and-credit) · [Play on engine.senchess.io](https://engine.senchess.io) · [Quickstart](docs/quickstart.md) · [Interactive API guide](https://engine.senchess.io/doc) · [Signed owner API](docs/ownership.md) · [Real payloads and responses](docs/examples.json) · [JSON Schema](docs/protocol.schema.json)
 
 **Senchess Rules Engine is the standard chess rules engine.** It validates positions and submitted moves, enumerates legal continuations, adjudicates results and computes clocks. The caller chooses every move. For the standalone Rust library use `default-features = false`. Its inputs are independent of accounts, skill level, opponent software, transport and AWS.
 
@@ -119,7 +119,7 @@ Add the repository as a Cargo dependency with default features disabled. The bro
 
 ```toml
 [dependencies]
-senchess-rules-engine = { git = "https://github.com/Controla-Club/senchess-rules-engine", tag = "v1.0.0", default-features = false }
+senchess-rules-engine = { git = "https://github.com/sespinosav/senchess-rules-engine", tag = "v1.0.1", default-features = false }
 ```
 
 ```rust
@@ -191,3 +191,13 @@ python tests/network.py
 ```
 
 Follow [Santiago’s Factory](AGENTS.md) and its project guide. The build uses first-party Rust tests, reference positions and browser probes. CI does not deploy. [Release steps and known limits](docs/implementation.md) cover the test service, deadline scheduling, archive recovery and coverage limits.
+
+## License and credit
+
+You can use, modify and redistribute Senchess Rules Engine, including commercially, under the [MIT License](LICENSE). Keep the complete copyright and permission notice in copies or substantial portions. The copyright notice includes the original source URL.
+
+> Copyright (c) 2026 Santiago Espinosa Valderrama, Senchess Rules Engine (https://github.com/sespinosav/senchess-rules-engine)
+
+For a credits page, link to [Senchess Rules Engine by Santiago Espinosa Valderrama](https://github.com/sespinosav/senchess-rules-engine). Retain the full license text with the distribution.
+
+The [GitHub mark](web/octicons-LICENSE.txt) comes from [Octicons](https://github.com/primer/octicons). The bundled [Cinzel](web/cinzel-OFL.txt), [DM Sans](web/dm-sans-OFL.txt) and [Spectral](web/spectral-OFL.txt) fonts and third-party tools under `.factory/` retain their own licenses.
