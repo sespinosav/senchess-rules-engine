@@ -1,0 +1,97 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Senchess private Valkey hot state and durable archive
+Resources:
+  Network:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.204.0.0/22, EnableDnsSupport: true, EnableDnsHostnames: true}
+  West:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Network, CidrBlock: 10.204.0.0/24, AvailabilityZone: us-east-1a}
+  East:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Network, CidrBlock: 10.204.1.0/24, AvailabilityZone: us-east-1b}
+  Caller:
+    Type: AWS::EC2::SecurityGroup
+    Properties: {GroupDescription: Senchess referee, VpcId: !Ref Network}
+  CacheAccess:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: TLS from private referee only
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref Caller}
+  Subnets:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties:
+      Description: Private Senchess cache
+      SubnetIds: [!Ref East, !Ref West]
+  Config:
+    Type: AWS::ElastiCache::ParameterGroup
+    Properties:
+      CacheParameterGroupFamily: valkey8
+      Description: Protect active games under pressure
+      Properties: {maxmemory-policy: noeviction}
+  Cache:
+    Type: AWS::ElastiCache::ReplicationGroup
+    Properties:
+      ReplicationGroupId: senchess-rooms
+      ReplicationGroupDescription: Senchess live rooms
+      CacheSubnetGroupName: !Ref Subnets
+      CacheParameterGroupName: !Ref Config
+      SecurityGroupIds: [!Ref CacheAccess]
+      Engine: valkey
+      EngineVersion: '8.2'
+      CacheNodeType: cache.t4g.micro
+      NumCacheClusters: 2
+      AutomaticFailoverEnabled: true
+      MultiAZEnabled: true
+      AtRestEncryptionEnabled: true
+      TransitEncryptionEnabled: true
+  History:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: senchess-history
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: actor_id, AttributeType: S}
+        - {AttributeName: ended_at, AttributeType: N}
+      KeySchema: [{AttributeName: pk, KeyType: HASH}]
+      GlobalSecondaryIndexes:
+        - IndexName: actor-history
+          KeySchema: [{AttributeName: actor_id, KeyType: HASH}, {AttributeName: ended_at, KeyType: RANGE}]
+          Projection: {ProjectionType: ALL}
+      StreamSpecification: {StreamViewType: NEW_IMAGE}
+  Lake:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub senchess-lake-${AWS::AccountId}-us-east-1
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      LifecycleConfiguration:
+        Rules:
+          - {Id: Queries, Prefix: queries/, Status: Enabled, ExpirationInDays: 7}
+  Failures:
+    Type: AWS::SQS::Queue
+    Properties: {QueueName: senchess-failures, MessageRetentionPeriod: 1209600}
+  Jobs:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: senchess-cpu
+      VisibilityTimeout: 180
+      RedrivePolicy: {deadLetterTargetArn: !GetAtt Failures.Arn, maxReceiveCount: 4}
+Outputs:
+  Endpoint: {Value: !GetAtt Cache.PrimaryEndPoint.Address}
+  First: {Value: !Ref West}
+  Second: {Value: !Ref East}
+  Group: {Value: !Ref Caller}
+  Bucket: {Value: !Ref Lake}
+  Jobs: {Value: !Ref Jobs}
+  Failures: {Value: !Ref Failures}
+  Stream: {Value: !GetAtt History.StreamArn}

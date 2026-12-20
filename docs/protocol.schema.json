@@ -1,0 +1,1817 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Control": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "unlimited"
+            },
+            "white_config": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "black_config": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "sudden_death"
+            },
+            "white_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms"
+              ],
+              "additionalProperties": false
+            },
+            "black_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "white_config"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "fischer"
+            },
+            "white_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "increment_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms"
+              ],
+              "additionalProperties": false
+            },
+            "black_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "increment_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "white_config"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "bronstein"
+            },
+            "white_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "delay_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms"
+              ],
+              "additionalProperties": false
+            },
+            "black_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "delay_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "white_config"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "simple_delay"
+            },
+            "white_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "delay_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms"
+              ],
+              "additionalProperties": false
+            },
+            "black_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "delay_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "white_config"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "byoyomi"
+            },
+            "white_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "period_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "periods": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms",
+                "period_ms",
+                "periods"
+              ],
+              "additionalProperties": false
+            },
+            "black_config": {
+              "type": "object",
+              "properties": {
+                "initial_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "period_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "periods": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "initial_ms",
+                "period_ms",
+                "periods"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "white_config"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "multistage"
+            },
+            "white_config": {
+              "type": "object",
+              "properties": {
+                "stages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "moves": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "initial_ms": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "increment_ms": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "moves",
+                      "initial_ms"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "stages"
+              ],
+              "additionalProperties": false
+            },
+            "black_config": {
+              "type": "object",
+              "properties": {
+                "stages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "moves": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "initial_ms": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "increment_ms": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "moves",
+                      "initial_ms"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "stages"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "white_config"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "correspondence"
+            },
+            "white_config": {
+              "type": "object",
+              "properties": {
+                "days_per_move": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "days_per_move"
+              ],
+              "additionalProperties": false
+            },
+            "black_config": {
+              "type": "object",
+              "properties": {
+                "days_per_move": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "days_per_move"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "white_config"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Clock": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "white_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "black_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "last_move_at": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "running_for": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "w",
+                    "b"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "active_delay_remaining_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "white_stage": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "black_stage": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "white_byoyomi_periods": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "black_byoyomi_periods": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "white_ms",
+            "black_ms",
+            "last_move_at",
+            "running_for",
+            "active_delay_remaining_ms",
+            "white_stage",
+            "black_stage",
+            "white_byoyomi_periods",
+            "black_byoyomi_periods"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Player": {
+      "type": "object",
+      "properties": {
+        "actor_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "enum": [
+            "human",
+            "engine"
+          ]
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "engine_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "actor_id",
+        "type",
+        "rating",
+        "connected",
+        "engine_profile"
+      ],
+      "additionalProperties": false
+    },
+    "Board": {
+      "type": "object",
+      "properties": {
+        "fen": {
+          "type": "string"
+        },
+        "ply": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_check": {
+          "type": "boolean"
+        },
+        "checked_king_square": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-h][1-8]$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legal_moves": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          }
+        },
+        "turn": {
+          "enum": [
+            "w",
+            "b"
+          ]
+        },
+        "fullmove_number": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "halfmove_clock": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "moves_uci": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          }
+        },
+        "moves_san": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "position_hashes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          }
+        },
+        "claimable": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "threefold",
+              "fiftyMove"
+            ]
+          }
+        }
+      },
+      "required": [
+        "fen",
+        "ply",
+        "in_check",
+        "checked_king_square",
+        "legal_moves",
+        "turn",
+        "fullmove_number",
+        "halfmove_clock",
+        "moves_uci",
+        "moves_san",
+        "position_hashes",
+        "claimable"
+      ],
+      "additionalProperties": false
+    },
+    "Result": {
+      "type": "object",
+      "properties": {
+        "winner": {
+          "anyOf": [
+            {
+              "enum": [
+                "white",
+                "black",
+                "draw"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "checkmate",
+                "stalemate",
+                "timeout",
+                "resignation",
+                "draw_agreement",
+                "threefold_repetition",
+                "fifty_move_rule",
+                "insufficient_material",
+                "abandonment",
+                "abort",
+                "analysis_closed",
+                "fivefold_repetition",
+                "seventy_five_move_rule"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "winner",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "Telemetry": {
+      "type": "object",
+      "properties": {
+        "ply": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uci": {
+          "type": "string",
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+        },
+        "san": {
+          "type": "string"
+        },
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "server_received_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "is_engine": {
+          "type": "boolean"
+        },
+        "eval_cp": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "engine_ns": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "ply",
+        "uci",
+        "san",
+        "elapsed_ms",
+        "server_received_at",
+        "is_engine",
+        "eval_cp",
+        "engine_ns"
+      ],
+      "additionalProperties": false
+    },
+    "Game": {
+      "type": "object",
+      "properties": {
+        "game_id": {
+          "type": "string",
+          "pattern": "^gm_[0-9a-f-]{36}$"
+        },
+        "mode": {
+          "enum": [
+            "pvp",
+            "pve",
+            "free_play"
+          ]
+        },
+        "rated": {
+          "const": false
+        },
+        "status": {
+          "enum": [
+            "CREATED",
+            "WAITING_FOR_OPPONENT",
+            "IN_PROGRESS",
+            "DRAW_OFFERED",
+            "FINISHED",
+            "ABORTED"
+          ]
+        },
+        "created_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "updated_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "initial_fen": {
+          "type": "string"
+        },
+        "is_custom_fen": {
+          "type": "boolean"
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "white": {
+              "$ref": "#/$defs/Player"
+            },
+            "black": {
+              "$ref": "#/$defs/Player"
+            }
+          },
+          "required": [
+            "white",
+            "black"
+          ],
+          "additionalProperties": false
+        },
+        "board": {
+          "$ref": "#/$defs/Board"
+        },
+        "time_control": {
+          "$ref": "#/$defs/Control"
+        },
+        "clock": {
+          "$ref": "#/$defs/Clock"
+        },
+        "draw_offer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "offered_by": {
+                  "enum": [
+                    "w",
+                    "b"
+                  ]
+                },
+                "offered_at_ply": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "expires_at": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "offered_by",
+                "offered_at_ply",
+                "expires_at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "move_telemetry": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Telemetry"
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/Result"
+        }
+      },
+      "required": [
+        "game_id",
+        "mode",
+        "rated",
+        "status",
+        "created_at",
+        "updated_at",
+        "started_at",
+        "ended_at",
+        "initial_fen",
+        "is_custom_fen",
+        "players",
+        "board",
+        "time_control",
+        "clock",
+        "draw_offer",
+        "move_telemetry",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "HotRecord": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/Game"
+        },
+        "deadline": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "invite": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "peers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "offline": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "idle": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "deadline",
+        "invite",
+        "expected",
+        "peers",
+        "offline",
+        "idle"
+      ],
+      "additionalProperties": false
+    },
+    "Practice": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": 1
+        },
+        "fen": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "moves": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          }
+        },
+        "uci": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "protocol"
+      ],
+      "additionalProperties": false
+    },
+    "Create": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": 1
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+        },
+        "token": {
+          "type": "string"
+        },
+        "type": {
+          "const": "game.create"
+        },
+        "initial_fen": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "pvp",
+            "pve",
+            "free_play"
+          ]
+        },
+        "rated": {
+          "const": false
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "white": {
+              "type": "string",
+              "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+            },
+            "black": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "time_control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Control"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "protocol",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Join": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": 1
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+        },
+        "token": {
+          "type": "string"
+        },
+        "game_id": {
+          "type": "string",
+          "pattern": "^gm_[0-9a-f-]{36}$"
+        },
+        "type": {
+          "const": "game.join"
+        },
+        "invite": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "game_id",
+        "type",
+        "invite"
+      ],
+      "additionalProperties": false
+    },
+    "Move": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": 1
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+        },
+        "token": {
+          "type": "string"
+        },
+        "game_id": {
+          "type": "string",
+          "pattern": "^gm_[0-9a-f-]{36}$"
+        },
+        "type": {
+          "const": "move.submit"
+        },
+        "uci": {
+          "type": "string",
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+        },
+        "ply": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "client_sent_at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "protocol",
+        "actor_id",
+        "token",
+        "game_id",
+        "type",
+        "uci",
+        "ply"
+      ],
+      "additionalProperties": false
+    },
+    "Action": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": 1
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+        },
+        "token": {
+          "type": "string"
+        },
+        "game_id": {
+          "type": "string",
+          "pattern": "^gm_[0-9a-f-]{36}$"
+        },
+        "type": {
+          "const": "game.action"
+        },
+        "action": {
+          "enum": [
+            "resign",
+            "offer_draw",
+            "accept_draw",
+            "decline_draw",
+            "abort",
+            "takeback_request",
+            "close_analysis",
+            "claim_draw"
+          ]
+        }
+      },
+      "required": [
+        "protocol",
+        "actor_id",
+        "token",
+        "game_id",
+        "type",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "Sync": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": 1
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+        },
+        "token": {
+          "type": "string"
+        },
+        "game_id": {
+          "type": "string",
+          "pattern": "^gm_[0-9a-f-]{36}$"
+        },
+        "type": {
+          "const": "sync.request"
+        }
+      },
+      "required": [
+        "protocol",
+        "actor_id",
+        "token",
+        "game_id",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Ingress": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Practice"
+        },
+        {
+          "$ref": "#/$defs/Create"
+        },
+        {
+          "$ref": "#/$defs/Join"
+        },
+        {
+          "$ref": "#/$defs/Move"
+        },
+        {
+          "$ref": "#/$defs/Action"
+        },
+        {
+          "$ref": "#/$defs/Sync"
+        }
+      ]
+    },
+    "Success": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "game.created",
+            "game.started",
+            "move.accepted",
+            "draw.offered",
+            "draw.declined",
+            "game.ended",
+            "sync.state"
+          ]
+        },
+        "game": {
+          "$ref": "#/$defs/Game"
+        },
+        "server_time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+        },
+        "token": {
+          "type": "string"
+        },
+        "invite": {
+          "type": "string"
+        },
+        "telemetry_omitted": {
+          "type": "boolean"
+        },
+        "san": {
+          "type": "string"
+        },
+        "clock": {
+          "$ref": "#/$defs/Clock"
+        },
+        "fen": {
+          "type": "string"
+        },
+        "ply": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_check": {
+          "type": "boolean"
+        },
+        "checked_king_square": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-h][1-8]$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legal_moves": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "game",
+        "server_time"
+      ],
+      "additionalProperties": false
+    },
+    "Rejection": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "error"
+        },
+        "code": {
+          "enum": [
+            "INVALID_INITIAL_FEN",
+            "INVALID_TIME_CONTROL",
+            "ILLEGAL_MOVE",
+            "OUT_OF_TURN",
+            "STALE_PLY",
+            "GAME_NOT_ACTIVE",
+            "GAME_ALREADY_FINISHED",
+            "CLOCK_EXPIRED",
+            "INVALID_ACTION",
+            "UNAUTHORIZED_ACTOR",
+            "ROOM_FULL",
+            "LIMIT"
+          ]
+        },
+        "game_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^gm_[0-9a-f-]{36}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sync_fen": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ply": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "in_check": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checked_king_square": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-h][1-8]$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clock": {
+          "$ref": "#/$defs/Clock"
+        },
+        "server_time": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "game_id",
+        "sync_fen",
+        "ply",
+        "in_check",
+        "checked_king_square",
+        "clock",
+        "server_time"
+      ],
+      "additionalProperties": false
+    },
+    "TransportError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "UNAVAILABLE",
+            "BAD_REQUEST",
+            "LIMIT",
+            "ILLEGAL_MOVE",
+            "GAME_OVER",
+            "INVALID_FEN"
+          ]
+        },
+        "ply": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "PracticeState": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fen": {
+          "type": "string"
+        },
+        "position_hash": {
+          "type": "string"
+        },
+        "check": {
+          "type": "boolean"
+        },
+        "in_check": {
+          "type": "boolean"
+        },
+        "checked_king_square": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-h][1-8]$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sideToMove": {
+          "enum": [
+            "white",
+            "black"
+          ]
+        },
+        "clock": {
+          "const": null
+        },
+        "legal": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          }
+        },
+        "san": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "engineNs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "totalNs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "claimable": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "threefold",
+              "fiftyMove"
+            ]
+          }
+        },
+        "status": {
+          "enum": [
+            "playing",
+            "checkmate",
+            "stalemate",
+            "insufficient",
+            "fivefold",
+            "seventyFive"
+          ]
+        }
+      },
+      "required": [
+        "protocol",
+        "version",
+        "fen",
+        "position_hash",
+        "check",
+        "in_check",
+        "checked_king_square",
+        "sideToMove",
+        "clock",
+        "legal",
+        "san",
+        "engineNs",
+        "totalNs",
+        "claimable",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "Response": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Success"
+        },
+        {
+          "$ref": "#/$defs/Rejection"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        },
+        {
+          "$ref": "#/$defs/PracticeState"
+        }
+      ]
+    },
+    "Timer": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "timeout"
+        },
+        "game_id": {
+          "type": "string",
+          "pattern": "^gm_[0-9a-f-]{36}$"
+        }
+      },
+      "required": [
+        "type",
+        "game_id"
+      ],
+      "additionalProperties": false
+    },
+    "DynamoItem": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "pk": {
+              "type": "string",
+              "pattern": "^gm_[0-9a-f-]{36}$"
+            },
+            "kind": {
+              "const": "game"
+            },
+            "game": {
+              "$ref": "#/$defs/Game"
+            }
+          },
+          "required": [
+            "pk",
+            "kind",
+            "game"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pk": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "history"
+            },
+            "actor_id": {
+              "type": "string",
+              "pattern": "^((usr|gst)_[0-9a-f-]{36}|bot_[a-z0-9]{1,32}_[a-z0-9_]{1,48})$"
+            },
+            "game_id": {
+              "type": "string",
+              "pattern": "^gm_[0-9a-f-]{36}$"
+            },
+            "ended_at": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mode": {
+              "enum": [
+                "pvp",
+                "pve",
+                "free_play"
+              ]
+            },
+            "result": {
+              "$ref": "#/$defs/Result"
+            }
+          },
+          "required": [
+            "pk",
+            "kind",
+            "actor_id",
+            "game_id",
+            "ended_at",
+            "mode",
+            "result"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Parquet": {
+      "type": "object",
+      "properties": {
+        "game_id": {
+          "type": "string",
+          "pattern": "^gm_[0-9a-f-]{36}$"
+        },
+        "initial_fen": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "enum": [
+                "checkmate",
+                "stalemate",
+                "timeout",
+                "resignation",
+                "draw_agreement",
+                "threefold_repetition",
+                "fifty_move_rule",
+                "insufficient_material",
+                "abandonment",
+                "abort",
+                "analysis_closed",
+                "fivefold_repetition",
+                "seventy_five_move_rule"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "winner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "final_fen": {
+          "type": "string"
+        },
+        "time_control": {
+          "enum": [
+            "unlimited",
+            "sudden_death",
+            "fischer",
+            "bronstein",
+            "simple_delay",
+            "byoyomi",
+            "multistage",
+            "correspondence"
+          ]
+        },
+        "created_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ended_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "is_custom_fen": {
+          "type": "boolean"
+        },
+        "rated": {
+          "const": false
+        },
+        "ply": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uci": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "san": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "elapsed_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "server_received_at": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_engine": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eval_cp": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "engine_ns": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "game_id",
+        "initial_fen",
+        "result",
+        "winner",
+        "final_fen",
+        "time_control",
+        "created_at",
+        "ended_at",
+        "is_custom_fen",
+        "rated",
+        "ply",
+        "uci",
+        "san",
+        "elapsed_ms",
+        "server_received_at",
+        "is_engine",
+        "eval_cp",
+        "engine_ns"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$ref": "#/$defs/Ingress"
+}
