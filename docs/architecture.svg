@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1344" height="752" viewBox="0 0 1344 752" role="img" aria-labelledby="title desc">
 <title id="title">Senchess Engine · How a move travels</title>
-<desc id="desc">The browser immediately previews a legal move, then confirms it with a regional Amazon API Gateway HTTP API. AWS Lambda runs Rust rules and replies through the gateway. Other clients can use a separate WebSocket API. Route 53 and ACM provide DNS and TLS. Logs go to CloudWatch.</desc>
+<desc id='desc'>A browser previews a move and submits it to API Gateway. Delivery Lambda asks the private Rust referee and Valkey to commit it, then broadcasts the result. SQS schedules clock deadlines. Completed games flow from DynamoDB to S3 and Athena.</desc>
 <defs>
   <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#304463" opacity=".56"/></pattern>
   <pattern id="board" width="48" height="48" patternUnits="userSpaceOnUse"><rect width="48" height="48" fill="#627c99"/><path fill="#eddcba" d="M0 0h24v24H0zM24 24h24v24H24z"/></pattern>
@@ -25,64 +25,70 @@
 </defs>
 <rect width="1344" height="752" rx="22" fill="#091326"/>
 <rect width="1344" height="752" rx="22" fill="url(#dots)"/>
-<text x="48" y="50" class="tag">SENCHESS  /  ENGINE</text>
-<text x="46" y="105" class="head">How a move travels</text>
-<g transform="translate(752 73)">
-<path class="in" d="M0 0H42"/><text class="note" x="55" y="6">Request</text>
-<path class="out" d="M165 0h42"/><text class="note" x="220" y="6">Reply</text>
-<path class="ws" d="M322 0h40"/><text class="note" x="377" y="6">WebSocket</text>
-</g>
-<rect x="498" y="141" width="806" height="565" rx="22" fill="#0c182b" stroke="#526580" stroke-width="1.6"/>
-<text x="533" y="181" class="tag">AWS</text>
-<text x="598" y="181" class="note">Regional APIs and compute · us-east-1</text>
-<g class="support"><path d="M622 272V319M780 319V296H1035V272"/><path d="M1110 506V580"/></g>
-<rect class="box" x="532" y="205" width="328" height="67" rx="13"/>
-<g class="icon" stroke="#bca8ff" transform="translate(571 238)"><circle r="17"/><ellipse rx="7" ry="17"/><path d="M-16 0h32"/></g>
-<text x="605" y="245">Route 53 <tspan class="note">· DNS alias</tspan></text>
-<rect class="box" x="900" y="205" width="369" height="67" rx="13"/>
-<g class="icon" stroke="#73dfbe" transform="translate(942 239)"><rect x="-14" y="-3" width="28" height="20" rx="4"/><path d="M-9-3v-7a9 9 0 0 1 18 0v7M0 5v5"/></g>
-<text x="975" y="245">ACM <tspan class="note">· TLS certificate</tspan></text>
-<rect x="44" y="152" width="306" height="371" rx="18" fill="#122239" stroke="#c8a770" stroke-width="1.6"/>
-<circle cx="70" cy="178" r="4" fill="#f1cc81"/><circle cx="84" cy="178" r="4" fill="#a9bbd1"/><circle cx="98" cy="178" r="4" fill="#a9bbd1"/>
-<text x="123" y="184" class="small">engine.senchess.io</text>
-<path d="M44 202h306" stroke="#40516b"/>
-<g transform="translate(197 0)" text-anchor="middle">
-<text y="241" class="name">Free play</text>
-<rect x="-96" y="256" width="192" height="144" fill="url(#board)" rx="6"/>
-<path d="M0 304h24v24H0zM0 352h24v24H0z" fill="#f9c764"/>
-<path d="M12 363V335" class="icon" stroke="#263852"/><path d="M6 339l6-8 6 8" fill="#263852"/>
-<path d="M8 321q0-2 2-4v-2a4 4 0 1 1 4 0v2q2 2 2 4l2 2v1H6v-1z" fill="#fffbe9" stroke="#302519" stroke-width="1.3"/>
-<text class="tag" y="434">LOCAL PREVIEW</text>
-<text class="note" y="466">Show e2 → e4 immediately.</text>
-<text class="note" y="492">Confirm or restore.</text>
-</g>
-<path class="in" d="M350 362H526"/><path class="out" d="M532 466H356"/>
-<g text-anchor="middle"><text x="440" y="327" class="small">HTTPS POST</text><text x="440" y="349">/v1/play</text>
-<text x="440" y="419" class="note">Position, moves</text><text x="440" y="444" class="note">and timings</text></g>
-<rect x="532" y="319" width="286" height="187" rx="16" class="box"/>
-<g class="icon" stroke="#e789bb" transform="translate(675 358)"><path d="M-10-17h-12v34h12M10-17h12v34H10M-13 0h26m-7-7 7 7-7 7"/></g>
-<g text-anchor="middle">
-<text x="675" y="408" class="name">API Gateway</text>
-<text x="675" y="442">HTTP API</text><text x="675" y="478" class="small">Board files + move requests</text>
-</g>
-<path class="in" d="M818 362H944"/><path class="out" d="M950 466H824"/>
-<text x="883" y="348" text-anchor="middle" class="small">Invoke</text><text x="883" y="451" text-anchor="middle" class="small">JSON</text>
-<rect x="950" y="319" width="319" height="187" rx="16" class="box"/>
-<path d="M1092 339h15l17 35h10m-30-23-14 23h11l8-13" class="icon" stroke="#ffad63"/>
-<g text-anchor="middle">
-<text x="1110" y="408" class="name">AWS Lambda</text>
-<text x="1110" y="442">Rust chess rules</text><text x="1110" y="478" class="small">Replay · validate · generate</text>
-</g>
-<rect class="box" x="44" y="580" width="306" height="92" rx="14"/>
-<g class="icon" stroke="#90baff" transform="translate(86 625)"><path d="M-8-11l-12 11 12 11m16-22 12 11-12 11M3-15l-6 30"/></g>
-<text x="123" y="620" class="name">Other clients</text><text x="123" y="648" class="small">Same game protocol</text>
-<path class="ws" d="M356 626H526"/><text x="441" y="610" text-anchor="middle" class="small">WSS /live</text>
-<rect class="box" x="532" y="580" width="286" height="92" rx="14"/>
-<text x="675" y="620" text-anchor="middle" class="name">API Gateway</text>
-<text x="675" y="648" text-anchor="middle" class="note">WebSocket API</text>
-<path class="ws" d="M824 626H867Q883 626 883 610V548Q883 532 899 532H986Q1002 532 1002 516V511"/>
-<text x="1124" y="553" class="small">Logs</text>
-<rect class="box" x="950" y="580" width="319" height="92" rx="14"/>
-<path class="icon" stroke="#e789bb" d="M970 627h10l7-16 9 31 7-15h12"/>
-<text x="1030" y="620" class="name">CloudWatch</text><text x="1030" y="648" class="small">7-day log retention</text>
-</svg>
+<text class="tag" x="46" y="52">SENCHESS  /  0.3</text>
+<text class="head" x="44" y="106">How a move travels</text>
+<text class="note" x="1297" y="52" text-anchor="end">AWS   /   us-east-1</text>
+<path class="in" d="M777 97h40"/><text class="note" x="833" y="103">Submit</text>
+<path class="out" d="M947 97h40"/><text class="note" x="1003" y="103">Confirm</text>
+<path class="ws" d="M1124 97h40"/><text class="note" x="1180" y="103">Async work</text>
+<rect x="825" y="139" width="487" height="261" class="box" style="fill:#0d2032;stroke:#397369" rx="19"/>
+<text class="tag" x="850" y="173" style="fill:#70e2c1">PRIVATE VPC</text>
+<text class="note" x="46" y="173">engine.senchess.io   ·   Route 53 + ACM</text>
+<text class="small" x="776" y="173" text-anchor="end">POST /v1/play   ·   WSS /live</text>
+<g transform="translate(44 198)"><rect class="box" width="199" height="167" rx="14"/>
+<g class="icon" stroke="#f1cc81" transform="translate(33 33) scale(.86)"><path d="M-14 -14h28v28h-28zM-14 -5h28M-4 -5v19M5 -5v19M-14 4h28"/></g>
+<text class="tag" style="font-size:13px;fill:#f1cc81" x="61" y="38">PLAYER</text>
+<text class="name" x="18" y="82" style="font-size:22px">Browser</text>
+<text class="small" x="18" y="117">Preview locally</text><text class="small" x="18" y="141">Show clock + RTT</text></g>
+<g transform="translate(292 198)"><rect class="box" width="214" height="167" rx="14"/>
+<g class="icon" stroke="#f1cc81" transform="translate(33 33) scale(.86)"><path d="M-16 13v-26h32v26M-7 13V-4H7v17M-19 13h38"/></g>
+<text class="tag" style="font-size:13px;fill:#f1cc81" x="61" y="38">HTTPS / WSS</text>
+<text class="name" x="18" y="82" style="font-size:22px">API Gateway</text>
+<text class="small" x="18" y="117">Hold the socket</text><text class="small" x="18" y="141">Route each event</text></g>
+<path class="in" d="M243 259H288"/><path class="out" d="M292 302H247"/>
+<g transform="translate(555 198)"><rect class="box" width="221" height="167" rx="14"/>
+<g class="icon" stroke="#f1cc81" transform="translate(33 33) scale(.86)"><path d="M-17 -7H15l-7 -7m7 7-7 7M17 7H-15l7-7m-7 7 7 7"/></g>
+<text class="tag" style="font-size:13px;fill:#f1cc81" x="61" y="38">DISPATCH</text>
+<text class="name" x="18" y="82" style="font-size:22px">Delivery Lambda</text>
+<text class="small" x="18" y="117">Check the request</text><text class="small" x="18" y="141">Push to both seats</text></g>
+<path class="in" d="M506 259H551"/><path class="out" d="M555 302H510"/>
+<g transform="translate(845 198)"><rect class="box" width="197" height="167" rx="14"/>
+<g class="icon" stroke="#70e2c1" transform="translate(33 33) scale(.86)"><path d="M-12 -15h24v8h-4v6l6 16h-28L-8 -1v-6h-4ZM-8 -7H8M-9 5h18"/></g>
+<text class="tag" style="font-size:13px;fill:#70e2c1" x="61" y="38">LAMBDA</text>
+<text class="name" x="18" y="82" style="font-size:22px">Rust referee</text>
+<text class="small" x="18" y="117">Validate the move</text><text class="small" x="18" y="141">Settle both clocks</text></g>
+<path class="in" d="M776 259H841"/><path class="out" d="M845 302H780"/>
+<g transform="translate(1091 198)"><rect class="box" width="201" height="167" rx="14"/>
+<g class="icon" stroke="#70e2c1" transform="translate(33 33) scale(.86)"><ellipse rx="15" ry="6" cy="-10"/><path d="M-15 -10v20a15 6 0 0 0 30 0v-20M-15 0a15 6 0 0 0 30 0"/></g>
+<text class="tag" style="font-size:13px;fill:#70e2c1" x="61" y="38">ELASTICACHE</text>
+<text class="name" x="18" y="82" style="font-size:22px">Valkey</text>
+<text class="small" x="18" y="117">Room + deadline</text><text class="small" x="18" y="141">Atomic Lua writes</text></g>
+<path class="in" d="M1042 259H1087"/><path class="out" d="M1091 302H1046"/>
+<path class="support" d="M395 365V441H160V476"/>
+<path class="ws" d="M617 370V442H451V472"/>
+<path class="in" d="M719 365V441H782V472"/>
+<path class="in" d="M931 560H995"/>
+<text class="small" x="45" y="431">GET assets</text>
+<text class="small" x="455" y="431">Deadlines</text>
+<text class="small" x="795" y="447">On finish or close</text>
+<g transform="translate(44 477)"><rect class="box" width="227" height="167" rx="14"/>
+<g class="icon" stroke="#90baff" transform="translate(33 33) scale(.86)"><path d="M-13 -16H5l8 8v24h-26ZM5 -16v8h8M-6 -2H6M-6 5h12"/></g>
+<text class="tag" style="font-size:13px;fill:#90baff" x="61" y="38">WEB</text>
+<text class="name" x="18" y="82" style="font-size:22px">Site Lambda</text>
+<text class="small" x="18" y="117">Board, editor + API</text><text class="small" x="18" y="141">GET /health</text></g>
+<g transform="translate(309 477)"><rect class="box" width="284" height="167" rx="14"/>
+<g class="icon" stroke="#90baff" transform="translate(33 33) scale(.86)"><path d="M-15 -12h30v24h-30zM-7 0h1m5 0h1m5 0h1M-9 -18v6M0 -18v6M9 -18v6M-9 12v6M0 12v6M9 12v6"/></g>
+<text class="tag" style="font-size:13px;fill:#90baff" x="61" y="38">TIMERS</text>
+<text class="name" x="18" y="82" style="font-size:22px">SQS + Lambda</text>
+<text class="small" x="18" y="117">Flag expired clocks</text><text class="small" x="18" y="141">Retry pending archives</text></g>
+<g transform="translate(635 477)"><rect class="box" width="296" height="167" rx="14"/>
+<g class="icon" stroke="#c1afff" transform="translate(33 33) scale(.86)"><path d="M-15 -14h30v8h-30ZM-15 -3h30v8h-30ZM-15 8h30v8h-30Z"/></g>
+<text class="tag" style="font-size:13px;fill:#c1afff" x="61" y="38">ARCHIVE</text>
+<text class="name" x="18" y="82" style="font-size:22px">DynamoDB</text>
+<text class="small" x="18" y="117">Games + actor history</text><text class="small" x="18" y="141">Conditional writes</text></g>
+<g transform="translate(1000 477)"><rect class="box" width="292" height="167" rx="14"/>
+<g class="icon" stroke="#c1afff" transform="translate(33 33) scale(.86)"><path d="M-14 15v-12h6v12zM-3 15v-22h6v22zM8 15v-30h6v30z"/></g>
+<text class="tag" style="font-size:13px;fill:#c1afff" x="61" y="38">ANALYTICS</text>
+<text class="name" x="18" y="82" style="font-size:22px">S3 + Athena</text>
+<text class="small" x="18" y="117">Stream → Lambda → Parquet</text><text class="small" x="18" y="141">Query by date and mode</text></g>
+<path d="M44 682H1292" stroke="#394f70"/><text class="note" x="44" y="719">Clients choose each move. Rust checks the rules. Valkey supplies the time and prevents duplicate moves.</text></svg>

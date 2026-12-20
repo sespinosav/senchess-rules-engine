@@ -1,61 +1,61 @@
 # Senchess Engine
 
-[Play online](https://engine.senchess.io) · [AWS endpoint](https://9uwowniga4.execute-api.us-east-1.amazonaws.com/) · [Protocol](docs/contract.md) · [Research and measurements](docs/research.md) · [Design](DESIGN.md)
+[Play on engine.senchess.io](https://engine.senchess.io) · [Guía en español](docs/guia-es.md) · [API guide](docs/contract.md) · [Real payloads and responses](docs/examples.json) · [JSON Schema](docs/protocol.schema.json)
 
-A Rust standard-chess rules engine and a free board for playing both sides. Select a piece, select a destination, then inspect the legal reply count, engine time and end-to-end delay. Load a six-field FEN to start elsewhere. The browser keeps the current branch in memory. Reloading clears it.
+**Senchess is the standard chess rules engine.** It validates positions and submitted moves, enumerates legal continuations, adjudicates results and computes clocks. The caller chooses every move. For the standalone Rust library use `default-features = false`. Its inputs are independent of accounts, skill level, opponent software, transport and AWS.
 
-## Architecture
+The website is a test board. Its HTTP and WebSocket adapters can hold a session across calls. The [rules](src/rules.rs), [clock](src/clock.rs) and [stateless contract](src/protocol.rs) can all run without the session service.
 
-[![How a move travels from the browser to AWS and back](docs/architecture.png)](docs/architecture.md)
+**Start normally** by opening the board. Choose **New game** to change the opponent or clock. **Untimed** is the default. To set up a puzzle choose **Position / FEN → Clear**, place both kings and the other pieces, choose the side to move and set any castling rights. You can also paste a six-field FEN. Choose **Start as → Choose opponent & clock…** for a timed or multiplayer setup. Select **Load position**. A rejected setup leaves the previous game in place.
 
-[Architecture guide](docs/architecture.md) · [Full-size SVG](docs/architecture.svg) · [Same-machine engine benchmarks](docs/benchmarks.md)
+**Inspect a move** by playing e2 to e4 and opening **API**. It shows the last command and reply with private values hidden. The board previews immediately, then confirms or restores the prior position. The engine time measures Rust work on the final move. Round trip includes the network and the services.
 
-The board previews a move from the last confirmed legal list while Rust validates it on AWS. It restores the prior position if the request fails. The browser displays server time and round trip separately.
+[![How a move travels through AWS](docs/architecture.png)](docs/architecture.md)
 
-## Try the service
+[Architecture and state machine](docs/architecture.md) · [Full-size diagram](docs/architecture.svg) · [Implementation and deployment](docs/implementation.md) · [UI specification](DESIGN.md) · [Perft benchmarks](docs/benchmarks.md) · [Research](docs/research.md)
+
+## Start a game with JSON
 
 ```sh
 curl -sS https://engine.senchess.io/v1/play -H 'Content-Type: application/json' \
-  -d '{"protocol":1,"moves":["e2e4","e7e5"],"uci":"g1f3"}'
+  -d '{"protocol":1,"type":"game.create","mode":"free_play"}'
 ```
 
-Send the same JSON as a text frame to `wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live`. Expect SAN e4, e5, Nf3 and black to move. No token required. One outstanding request per connection. No storage or analysis.
+Save the returned `game.game_id`, `actor_id` and private `token`. Send this next, substituting your own values.
 
-## Local checks
+```json
+{"protocol":1,"type":"move.submit","game_id":"<game_id>","actor_id":"<actor_id>","token":"<token>","ply":0,"uci":"e2e4"}
+```
 
-Use Rust stable (tested 1.100.1). The library can be consumed with default features disabled. The gateway binary uses the Lambda runtime. For an offline request use the replay example.
+Expect `move.accepted`, `ply: 1`, `san: "e4"`, legal replies for Black and `clock: null`. Send the same commands as JSON text over `wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live`. Use `sync.request` to resume. Reopening the same tab uses session storage. Completed rooms are archived, including free play. Closing a tab does not immediately close a room.
+
+### Calculate without opening a room
+
+```json
+{"protocol":1,"moves":["e2e4","e7e5"],"uci":"g1f3"}
+```
+
+`protocol` selects contract version 1. `moves` is the ordered history for a stateless request. `uci` is a single proposed move. Here the result is e4, e5, Nf3 with Black to move. A room already holds the history. [Try timed starts, invalid boards and recovery](docs/contract.md).
+
+## Development
+
+Run these checks on stable Rust. The oracle and browser tests use an isolated Python environment with [test dependencies](tests/requirements.txt) and Playwright Chromium. Tests that use ENGINE_URL and ENGINE_WS create synthetic games. Point them at a test deployment.
 
 ```sh
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked --release
-cargo test --locked --no-default-features
+cargo check --locked --no-default-features
 cargo run --locked --release --example bench
-echo '{"protocol":1,"uci":"e2e4"}' | cargo run --locked --release --example replay
-```
-
-For optional QA in an isolated Python environment install the packages listed in tests/requirements.txt. Install Chromium with `python -m playwright install chromium --only-shell`. The oracle is test-only and never shipped with the service.
-
-```sh
-export ENGINE_URL=https://engine.senchess.io
-export ENGINE_WS=wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live
+cargo build --locked --release --example replay
 python tests/differential.py
-python tests/network.py
+python tools/schema.py
+python tests/rooms.py
+python tests/editor.py
 python tests/browser.py
-python tests/latency.py
 python tests/preview.py
+python tests/latency.py
+python tests/network.py
 ```
 
-## Deployment
-
-Build with `rustup target add aarch64-unknown-linux-musl` and `sh infra/build.sh`. With boto3, an authorized AWS profile and DEPLOY_ACCOUNT set to the intended account number, run `python infra/deploy.py` from the root. It creates or updates Senchess resources in us-east-1, publishes a Lambda version and prints API identifiers. Environments must be isolated by account. The live integrations use the unqualified function. Redeploy a known-good tagged build to roll back. Confirm /health and both protocol probes. No credentials or automatic deploys in CI.
-
-The independent CloudFormation stack `senchess-engine-domain` uses infra/domain.yaml with Api set to the printed HTTP API ID and Zone set to the public senchess.io hosted zone ID without a prefix. Keep the ACM validation record for renewals. Registration is separate. Do not re-register on deploy.
-
-## Scope
-
-Standard chess, FEN validation of structural conditions, UCI input, SAN output, checkmate, stalemate, common insufficient material and automatic 75-move and fivefold draws. Threefold and fifty-move flags reflect the current position. Full historical reachability, arbitrary dead positions, prospective claims, clocks, PGN, stored games, opponents, search and rankings remain outside this release. This public endpoint cannot authorize a competitive result.
-
-## Engineering practice
-
-Santiago’s Factory 0.3.0 at 830889678e70abca29f934b80782e7df8f0f9288 is vendored. Follow AGENTS.md. Run the local doctor with Python 3.12 after restoring Factory dependencies in fresh clones. Factory procedures plus Clippy, perft, the isolated oracle and browser probes covered this stack. No extra third-party skills were installed. The initial empty project had no graph. A subsequent Position impact traversal found 39 nodes. Treat UI and wire compatibility as explicit test boundaries.
+Follow [Santiago’s Factory](AGENTS.md) and its project guide. The build uses first-party Rust tests, reference positions and browser probes. CI does not deploy. [Release steps and known limits](docs/implementation.md) cover the test service, deadline scheduling, archive recovery and coverage limits.

@@ -17,3 +17,16 @@ Use click, tap or arrow keys and Enter. Escape clears selection. Use a modal for
 ## 0.2 · Pending moves
 
 Only preview a UCI move from the most recent legal list. The provisional board can be flipped. Show “Confirming move…” and blank timing fields during validation. Keep the last accepted history and disable further moves until the result arrives. Restore the last confirmed board on failure. At 320 px wide the interrupted castling, black en passant and underpromotion paths each recovered with one accepted move on retry.
+
+## 0.3 · Live room and position editor
+
+| Player task | Interaction and evidence of success | Recovery |
+|---|---|---|
+| Start | Open an untimed solo board on first visit. New game offers a mode, position editor and clock. A successful start replaces the previous session. | Cancel leaves the previous room unchanged. Switching after a successful start closes free play, aborts a waiting invitation or resigns an active match. |
+| Set up | Select a piece, then a square. Eraser removes it. Clear empties the board, Standard restores the opening. The board has one tab stop and arrow navigation. Choose turn and castling rights. The FEN field tracks changes. | Edits reset en passant and move counters. Paste a complete FEN last to preserve those fields. Invalid input keeps the editor open. Clear stale warnings on edits. |
+| Configure time | Show seconds for base, increments, periods and delays. Correspondence uses days. Advanced multistage settings accept JSON in ms. Black inherits White unless overridden. Highlight the active side and show both labels and balances. | Clock values derive from the server snapshot and a monotonic local timer. Sync at zero. Only the server declares a result. |
+| Play online | Copy the private invitation from the waiting room. Black opens it in another session. Show waiting, whose turn, check, a pending draw and result explicitly. | Rebind the socket and fetch current state. Credentials stay in session storage for this tab. Losing those credentials can make a guest room inaccessible. |
+| Inspect | API displays the last non-background command and response. Mask token and invite. The history separates Rust duration from round trip. | On rejection restore confirmed pieces and show the error. Reconcile stale ply and timeout with sync.request. |
+| Finish | Keep the last position visible. Disable new moves. Show outcome and reason. Undo is restricted to untimed solo play. | Start a new session explicitly or reload to return to the opening once the previous room has ended. |
+
+The desktop editor separates placement from settings. On narrow viewports actions remain reachable while scrolling. A fresh reviewer observed stale invalid-position warnings and a 64-stop editor in the first build. The revised build passed [editor regression tests](tests/editor.py) at widths 320, 390 and 1366, including arrows, Tab, invalid kings, clock switching, masked JSON and refresh recovery. Chromium emulation cannot certify physical-device or screen-reader behavior.

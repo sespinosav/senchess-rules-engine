@@ -27,6 +27,7 @@ with sync_playwright() as pl:
             p.click("#load .primary")
 
         p.keyboard.press("Tab")
+        p.keyboard.press("Tab")
         expect(square("e2")).to_be_focused()
         for key in ["Enter", "ArrowUp", "ArrowUp", "Enter"]:
             p.keyboard.press(key)

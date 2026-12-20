@@ -497,3 +497,242 @@ textarea {
 #board[aria-busy="true"] {
   cursor: progress;
 }
+[hidden] {
+  display: none !important;
+}
+#inspect {
+  margin-left: auto;
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 13px;
+  color: var(--gold);
+}
+#connection {
+  margin-left: 5px;
+}
+select,
+input {
+  font: inherit;
+  width: 100%;
+  border: 1px solid #526480;
+  background: #0a1427;
+  color: var(--white);
+  padding: 8px;
+  border-radius: 6px;
+  margin-top: 4px;
+}
+#startError {
+  color: #ffbca9;
+}
+#clocks,
+.edittools,
+#roomActions,
+.apihead,
+#rights {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#clocks > div {
+  padding: 10px;
+  background: #142640;
+  flex: 1;
+  color: var(--muted);
+  font-size: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+#clocks b {
+  display: block;
+  color: var(--white);
+  font: 700 20px DM;
+  font-variant-numeric: tabular-nums;
+}
+#clocks .active {
+  border-color: var(--gold);
+}
+#clocks .urgent b {
+  color: #ffbca9;
+}
+#roomActions button,
+.edittools button {
+  min-height: 35px;
+  padding: 0 10px;
+  font-size: 14px;
+  margin-top: 6px;
+}
+#api {
+  width: min(760px, 95vw);
+}
+.apihead {
+  justify-content: space-between;
+}
+summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  background: #091423;
+  color: #d7e4fb;
+  line-height: 1.5;
+  border-radius: 8px;
+}
+#fen {
+  width: min(470px, 96vw);
+  padding: 18px;
+}
+#fen label,
+#fen p {
+  font-size: 14px;
+  margin: 7px 0;
+}
+#editor,
+#palette {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  width: min(100%, 37vh);
+  margin: 8px auto;
+  aspect-ratio: 1;
+}
+#editor .square,
+#palette .square {
+  min-height: 0;
+  aspect-ratio: 1;
+}
+#palette {
+  grid-template-columns: repeat(6, 1fr);
+  aspect-ratio: 3;
+  width: min(100%, 34vh);
+}
+#palette .square {
+  background: #7289a2;
+  border: 1px solid #14243c;
+}
+#palette .selected,
+#erase.selected {
+  background: var(--gold);
+  color: #101e35;
+}
+#rights input,
+#configs input[type="checkbox"] {
+  width: auto;
+}
+.edittools {
+  justify-content: center;
+}
+#match:has(#clocks[hidden]):has(#roomActions button:not([hidden])) {
+  margin-bottom: 4px;
+}
+#configs fieldset {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#configs label {
+  font-size: 14px;
+  margin: 5px 0;
+}
+#configs textarea {
+  font-size: 13px;
+}
+#configs label:has(textarea) {
+  grid-column: 1/-1;
+}
+@media (max-width: 850px) {
+  #match {
+    grid-row: 3;
+  }
+  #failure {
+    grid-row: 4;
+  }
+  .play {
+    grid-row: 5;
+  }
+  .stats {
+    grid-row: 6;
+  }
+  .actions {
+    grid-row: 7;
+  }
+  .journal {
+    grid-row: 8;
+  }
+  #clocks {
+    margin-bottom: 8px;
+  }
+  #clocks > div {
+    padding: 4px 9px;
+  }
+  #clocks b {
+    display: inline;
+    font-size: 16px;
+  }
+  #roomActions:not(:empty) {
+    margin-bottom: 5px;
+  }
+}
+@media (max-width: 500px) {
+  header .wrap {
+    font-size: 0;
+  }
+  .line {
+    display: none;
+  }
+  #inspect {
+    padding: 0 6px;
+  }
+  #connection {
+    margin-left: 0;
+    font-size: 11px;
+  }
+}
+#editor small {
+  font-size: 10px;
+  top: 1px;
+  left: 1px;
+}
+#editor .file {
+  top: auto;
+  bottom: 1px;
+  left: auto;
+  right: 1px;
+}
+#fen .actions {
+  position: sticky;
+  bottom: -18px;
+  background: #101e35;
+  padding: 10px 0;
+  z-index: 2;
+  margin-top: 4px;
+}
+#problem:empty,
+#leaving:empty {
+  display: none;
+}
+#customize {
+  padding: 6px 10px;
+}
+@media (min-width: 760px) {
+  #fen {
+    width: min(800px, 94vw);
+    padding: 24px;
+  }
+  .compose {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 24px;
+    align-items: center;
+  }
+  #fen .actions {
+    bottom: -24px;
+  }
+  #editor {
+    width: min(100%, 42vh);
+  }
+}

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 fn response(status: u16, mime: &str, body: String, binary: bool) -> Value {
     json!({"statusCode":status,"isBase64Encoded":binary,"headers":{
  "content-type":mime,"cache-control":if binary{"public,max-age=86400"}else{"no-store"},
- "content-security-policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+ "content-security-policy":"default-src 'self'; connect-src 'self' wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
  "x-content-type-options":"nosniff","referrer-policy":"no-referrer","strict-transport-security":"max-age=31536000"
  },"body":body})
 }

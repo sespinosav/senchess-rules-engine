@@ -1,45 +1,118 @@
-# How Senchess works
+# Senchess 0.3 · architecture and game lifecycle
 
-[![Browser preview, API Gateway, Rust Lambda, DNS, TLS and logging](architecture.png)](architecture.svg)
+[Play](https://engine.senchess.io) · [Command dictionary](contract.md) · [Examples](examples.json) · [Implementation plan](implementation.md)
 
-[Open the scalable diagram](architecture.svg) · [Wire contract](contract.md) · [Measurements](benchmarks.md)
+[![Live architecture](architecture.png)](architecture.svg)
 
-## Follow one move
+**The core contract is position + supplied move → new position or rejection.** Every legal destination is an option for the caller. The Rust library has no strategy, scoring, player directory, seat or network dependency. The following infrastructure belongs to the API and demonstration board. It is optional for library consumers.
 
-1. **Open the board.** Route 53 resolves engine.senchess.io to the regional HTTP API in Northern Virginia. API Gateway terminates TLS with an ACM certificate. GET / returns the board. Lambda embeds the HTML, scripts, styles, fonts and artwork in the same build as the rules. The browser caches binary assets for a day.
-2. **Choose a piece.** The initial POST /v1/play returns a position and legal moves. Selecting e2 filters that list locally. No extra request is needed for the destination dots.
-3. **Play e4.** The browser starts the request and shows the move immediately if e2e4 appears in the last confirmed legal list. The preview can also move a castling rook, remove an en passant victim or display a promotion. The client holds a single pending move. Move history, timings and the next turn wait for the reply.
-4. **Verify in Rust.** API Gateway invokes the ARM64 Lambda. It parses the request, reconstructs the position from the supplied starting FEN and ordered moves, verifies the new move and computes legal replies. It returns FEN, SAN, turn, check, draw state, legal destinations and two timers.
-5. **Commit or restore.** The returned board replaces the preview. If confirmation fails, the browser restores the previous position and timings. Retry resends the same history and move. The server writes no game state, so replaying the request cannot duplicate a move.
+The browser can preview a move immediately because the last confirmed position already contains the legal moves. A game changes only after a successful compare-and-swap in Valkey. AWS runs the deployed system in us-east-1.
 
-The same handler accepts a text frame from the separate WebSocket API at `wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live`. The web board uses HTTPS. A socket consumer should send one request at a time and reconnect with its last confirmed history. There is no shared match session behind either transport.
+## Boundaries
 
-## Three different clocks
+| Component | Responsibility |
+|---|---|
+| Route 53, ACM, API Gateway | HTTPS for senchess.io and engine.senchess.io. The separate WebSocket API holds client sockets. Its live stage handles $connect, $disconnect and $default. Application commands share the default message route. |
+| senchess-engine-v1 | Static board, styles, sprites and health over the HTTP default route. |
+| senchess-delivery | POST /v1/play and socket messages. Validate the envelope, run stateless Rust locally or invoke the private room coordinator. Responses travel back on the requesting transport. Push peer snapshots with [post_to_connection](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html). |
+| senchess-referee | A VPC Lambda runs [room coordination](../rooms/hot.py) and a local [Rust process](../src/bin/referee.rs). The coordinator verifies seats. Rust receives positions, moves and time data only. A warm process is an optimization. No Lambda owns a room. |
+| ElastiCache for Valkey | Private primary and replica in separate zones. Transit and storage encryption, no eviction, automatic failover. Security groups restrict access to the referee. The non-VPC delivery function handles AWS API calls to avoid a NAT gateway. |
+| SQS, EventBridge, senchess-cpu, senchess-sweep | Schedule short clock deadlines and retry due timers and archives. No queue may inject a move. |
+| DynamoDB, Streams, senchess-analytics, S3, Glue, Athena | Transactional game, history records. A stream worker produces private Snappy Parquet by UTC completion date and mode. |
 
-| Measurement | Boundary | Why it matters |
-|---|---|---|
-| Preview frame | Destination click to the first animation-frame callback observing the new piece | How soon the board can show the move. This is a pre-paint proxy. |
-| Engine time | Final move lookup through next-state generation, SAN and draw checks | Rust cost of a single ply. The API also reports totalNs for setup and replay. |
-| Round trip | Browser fetch through JSON body read | Includes transport and AWS handling. The board still waits for this before accepting another move. |
+## From request to state
 
-## Ownership and scaling
+```text
+Client           Delivery             Referee + Rust            Valkey
+  | game.create ---->| verify envelope ---->|                       |
+  |                  |                     |--- TIME + GET ------->|
+  |                  |                     |<-- now, empty --------|
+  |                  |                     | check FEN and clocks  |
+  |                  |                     |--- CAS + schedule --->|
+  |<-- game.created -|<--- game + private --|                       |
+  | sync.request --->|                     |--- bind socket ------>|
+  |<-- sync.state ---|<--------------------|                       |
+  |                  |                     |                       |
+Black -- game.join ->|--- invite + seat -->|--- CAS + start ------>|
+Black <- game.started|<--------------------|                       |
+White <- WS push ----|    public game only                         |
+```
 
-| Component | Responsibility | Failure boundary |
-|---|---|---|
-| [Browser](../web/app.js) | User-owned practice branch, provisional rendering and undo | Reload clears the branch. Save the current FEN to resume a position without its repetition history. |
-| [API Gateway and Lambda](../infra/deploy.py) | Two stages, each configured for 25 requests/s and burst 60. Both invoke one stateless 512 MB function with a four-second timeout. | Requests may be throttled. There is no database, queue, VPC NAT or server affinity. Both stages share Lambda capacity. |
-| [Protocol](../src/protocol.rs) | One envelope across transports, maximum 8 KiB and 512 plies | Rejects malformed moves and reports the first invalid ply. Starts a fresh repetition window after irreversible changes. |
-| [Rules](../src/rules.rs) | Bitboards, attack masks, move generation, notation and adjudication | No AWS calls, ML models or external engine processes. Public callers control their histories, so this cannot settle a ranked game. |
-| [Domain stack](../infra/domain.yaml) | DNS alias, regional hostname, TLS certificate and HTTP API mapping | Keep the ACM validation record. The AWS hostname remains useful for diagnosing DNS issues. |
-| CloudWatch | Lambda logs retained for seven days and service metrics | Compare API Gateway Latency and IntegrationLatency with Lambda Duration and errors. Game state is never stored in a log for recovery. |
+Create issues a gm_ UUID and a new gst_ UUID and bearer token unless valid existing credentials are supplied. The creator plays White. In free play the creator plays both colors. A custom position can begin with Black, regardless of who controls that side. A two-seat invitation grants only the vacant black seat and is consumed on join. The private wrapper stores the invite, expected actor, peers, disconnect deadlines, idle deadline and game state. Tokens live separately under actor keys. An actor ID alone never authenticates a returning player. The UI puts the invite in a URL fragment and removes it on join. Keep invites private until consumed.
 
-## Where to reduce delay next
+```text
+Board -- move.submit (game, seat, expected ply, UCI) --> delivery
+  |     preview one move                                |
+  |                                      private Lambda A or B
+  |                                           | read.lua -> TIME + old room
+  |                                           | validate actor, deadline, turn, ply
+  |                                           | Rust replay, legal mask, SAN, clock
+  |                                           | store.lua -> compare old bytes
+  |                                           | conflict -> reread, retry up to 5
+  |                                           | commit -> state + next due score
+  |<--- move.accepted / game.ended / error --------------|
+Peer <-- public snapshot via API Gateway -----------------|
+```
 
-- **Long device-to-region path.** Measure DNS, connection setup and reused requests from actual player regions. A nearby second regional stack with [latency-based routing](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-basic-concept.html) is viable because requests are self-contained. Test before buying more infrastructure. A CDN for assets alone will not remove the POST round trip.
-- **Repeated connections.** Reuse HTTPS or benchmark a warm WebSocket including reconnects. In this test the socket did not consistently shorten confirmation. Keep one transport per board session.
-- **Long histories.** Reusing reply buffers and limiting repetition comparisons removes avoidable work. The full history is still replayed. If long games dominate, compare a signed checkpoint containing reversible history against this simple protocol.
-- **Rapid consecutive moves.** A future WebAssembly build of the rules could offer local replies while confirmations are in flight. It would require branch reconciliation. Today one move is pending at a time.
+[read.lua](../rooms/read.lua) samples Valkey TIME and the current record together. Registered Lua scripts run through EVALSHA with reload on cache miss. [store.lua](../rooms/store.lua) compares the old serialized record, commits the new record and updates the deadline index and socket binding atomically on the primary. Rust computes the proposed clock outside the script. The guarded commit includes clock, board, ply, hashes, telemetry and status together. A losing writer cannot publish its stale proposal. Time is charged at the successful attempt's read. Network delay before that read counts. The client timestamp never sets the clock.
 
-## Release and recovery
+A connection binds on an authenticated command. The reverse key ws:{connectionId} points to the room and actor for 7,500 seconds. The room tracks the latest socket per actor. Use one socket per active seat. A disconnect superseded by a new binding is ignored. A current disconnect starts 90 seconds of grace for active non-correspondence two-seat rooms. Reconnect and send sync.request to cancel the grace period. HTTP presence reflects the last request. Socket delivery is best effort. On a lost response fetch a fresh snapshot before deciding whether a move needs retrying.
 
-Run [the local and deployed tests](../README.md#local-checks) before publishing. GitHub Actions verifies the build without AWS permissions. Deployment is manual. The two integrations use the unqualified Lambda function, so publishing new code changes both paths. To recover, rebuild the previous tag, redeploy the ZIP and verify GET /health, HTTPS, WebSocket and an offline retry. The domain stack remains unchanged.
+## Clocks and endings
+
+```text
+Client A -> move.submit e2e4 -> referee -> black to move
+Sync     -> sync.request      -> referee -> black to move
+Client B -> move.submit c7c5 -> referee -> white to move
+
+deadline <= 15 min -> delayed SQS message --+
+EventBridge each minute -> due ZSET scan --+-> tick -> TIME -> check earliest deadline
+any incoming command ----------------------+                   |
+                                           expired -> game.ended -> archive
+                                           early   -> keep current deadline
+
+close / mate / draw / flag -> terminal CAS + pending_archive
+    -> DynamoDB transaction -> acknowledgement -> 24 h hot retention
+            | failure -> minute sweep retries with same game key
+            +-> INSERT stream -> Parquet -> projected Athena table
+```
+
+Each active room has one score in game_timeouts. Its value is the earliest applicable flag, abandonment, draw-offer expiry or idle cutoff. A delayed message carries a game ID. The referee rechecks current state so old timers cannot flag a new turn. A move at the deadline loses on time before receiving an increment. A late sweep can delay the notification. The cutoff stays fixed. See [eight clock definitions and per-side overrides](contract.md#clock-dictionary).
+
+Each side's stage counter starts at zero. For a custom FEN the control starts fresh from ply zero. The supplied halfmove and fullmove counters affect chess rules and notation. Prior repetition history and previous clock usage cannot be reconstructed from FEN alone. Position hashes include actionable en passant rights. Rust uses exact position equality in the reversible history to decide repetition. Threefold and fifty moves are claimable on the current board. Fivefold and 75 moves are automatic, with checkmate taking precedence. See [FIDE Laws of Chess, articles 5, 6 and 9](https://handbook.fide.com/chapter/E012023) and the [coverage limits](implementation.md).
+
+## Formal transitions
+
+CREATED is transient within creation. Guards are evaluated against authenticated state after expiry checks. A failed guard returns an error without applying the proposed move. A successful administrative ending stops the clock and clears any offer.
+
+| Current | Event | Guard | Next | Emission |
+|---|---|---|---|---|
+| Absent | game.create | Playable standard or supplied FEN, valid configuration and seats | CREATED | Internal only |
+| CREATED | Initialize two seats | Black seat vacant | WAITING_FOR_OPPONENT | game.created, private invite |
+| CREATED | Initialize solo | Playable position | IN_PROGRESS | game.created |
+| WAITING_FOR_OPPONENT | game.join | Valid invite, authorized distinct seat | IN_PROGRESS | game.started |
+| IN_PROGRESS | move.submit | Legal, timely, correct ply, nonterminal | IN_PROGRESS | move.accepted |
+| IN_PROGRESS | offer_draw | Two seats, no offer | DRAW_OFFERED | draw.offered |
+| DRAW_OFFERED | decline_draw or 60 s expiry | Opposite seat declines or timer fires | IN_PROGRESS | draw.declined or sync.state |
+| DRAW_OFFERED | move.submit | Legal, timely, nonterminal | IN_PROGRESS | move.accepted, offer cleared |
+| DRAW_OFFERED | accept_draw | Opposite seat before expiry | FINISHED | game.ended, draw_agreement |
+| IN_PROGRESS | takeback_request | Untimed free play with history | IN_PROGRESS | sync.state |
+| Any started active state | Legal terminal move, claim_draw, resign, flag or abandonment | Rules verdict, current claim by moving seat, authorized resignation or due deadline | FINISHED | game.ended |
+| Any active free play | close_analysis or idle | Player closes or untimed idle reaches 24 h | FINISHED | game.ended, analysis_closed |
+| Any nonterminal room | abort or idle | Fewer than two plies for explicit abort, or 24 h idle without a clock deadline outside free play | ABORTED | game.ended, abort |
+| Any active state | Disconnect or rebind | Current socket or valid credentials | Same until grace expiry | Presence snapshot or sync.state |
+| FINISHED or ABORTED | sync.request or mutation | Authorized within retention | Unchanged | sync.state or GAME_ALREADY_FINISHED |
+| Any | Invalid start, seat, action, move, turn or ply | Guard fails | Unchanged or absent | [Error contract](contract.md#rejections-and-recovery) |
+
+## Archive and analytics
+
+The entire terminal game is stored at pk = game_id in senchess-history. Query the actor-history GSI by actor_id and ended_at for history. One row per distinct participant prevents duplicate solo entries. The game and history rows share one conditional TransactWriteItems operation. A game already written is acknowledged without inserting another archive. No rankings are computed.
+
+Only game rows produce Parquet. Object keys end in the game ID, making stream replay overwrite the same object. An empty game has one metadata row with null ply. Partition filtering bounds reads. The following query counts games separately from moves.
+
+```sql
+SELECT mode, is_custom_fen, count(DISTINCT game_id) AS games, count(uci) AS plies
+FROM senchess.moves
+WHERE year='2026' AND month='12' AND day='20'
+GROUP BY mode, is_custom_fen
+```
