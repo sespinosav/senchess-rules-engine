@@ -32,6 +32,7 @@ pub fn evaluate(body: &str) -> (u16, Value) {
         return (422, json!({"code":"INVALID_FEN"}));
     };
     let mut legal = pos.legal();
+    let mut replies = Vec::with_capacity(48);
     let mut history = vec![pos.key(&legal)];
     let mut verdict = pos.status(&legal, 1);
     let mut san = Vec::with_capacity(req.moves.len());
@@ -45,14 +46,18 @@ pub fn evaluate(body: &str) -> (u16, Value) {
             return (422, json!({"code":"ILLEGAL_MOVE","ply":i+1}));
         };
         let next = pos.next(mv);
-        let replies = next.legal();
+        next.legal_into(&mut replies);
+        // No earlier board can recur after a pawn move, capture or rights loss.
+        if next.irreversible_since(&pos) {
+            history.clear()
+        }
         let key = next.key(&replies);
         let count = 1 + history.iter().filter(|p| **p == key).count();
         history.push(key);
         verdict = next.status(&replies, count);
         san.push(pos.san(mv, &legal, next.in_check(), verdict.0 == "checkmate"));
         pos = next;
-        legal = replies;
+        std::mem::swap(&mut legal, &mut replies);
         if submitted && i + 1 == req.moves.len() {
             elapsed = Some(timer.elapsed().as_nanos() as u64)
         }

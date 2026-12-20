@@ -51,6 +51,29 @@ const fn masks() -> [[u64; 8]; 64] {
     }
     t
 }
+const fn between() -> [[u64; 64]; 64] {
+    let lines = masks();
+    let mut out = [[0; 64]; 64];
+    let mut i = 0;
+    while i < 64 {
+        let mut j = i + 1;
+        while j < 64 {
+            let mut k = 0;
+            while k < 4 {
+                if lines[i][k] & bit(j) != 0 {
+                    let ray = lines[i][k] & (bit(j) - 1) & !(bit(i) | (bit(i) - 1));
+                    out[i][j] = ray;
+                    out[j][i] = ray;
+                }
+                k += 1
+            }
+            j += 1
+        }
+        i += 1
+    }
+    out
+}
+static BETWEEN: [[u64; 64]; 64] = between();
 static MASK: [[u64; 8]; 64] = masks();
 // Hyperbola Quintessence with source excluded from the line.
 fn line(occ: u64, i: usize, k: usize) -> u64 {
@@ -76,7 +99,11 @@ pub struct Move {
 }
 impl Move {
     pub fn uci(self) -> String {
-        let mut s = name(self.from) + &name(self.to);
+        let mut s = String::with_capacity(5);
+        for i in [self.from, self.to] {
+            s.push((b'a' + (i % 8) as u8) as char);
+            s.push((b'1' + (i / 8) as u8) as char);
+        }
         if self.promo != 0 {
             s.push(PIECES[6 + self.promo] as char)
         }
@@ -230,17 +257,16 @@ impl Position {
             self.full
         )
     }
-    fn attacked(&self, i: usize, s: usize) -> bool {
+    fn attacked_with(&self, i: usize, s: usize, o: u64) -> bool {
         let a = 6 * (1 - s);
         let b = &self.bb;
         let m = &MASK[i];
-        let o = self.occ();
         (m[6 + s] & b[a] | m[4] & b[a + 1] | m[5] & b[a + 5]) != 0
             || (line(o, i, 0) | line(o, i, 1)) & (b[a + 3] | b[a + 4]) != 0
             || (line(o, i, 2) | line(o, i, 3)) & (b[a + 2] | b[a + 4]) != 0
     }
     fn check(&self, s: usize) -> bool {
-        self.attacked(self.bb[6 * s + 5].trailing_zeros() as usize, s)
+        self.attacked_with(self.bb[6 * s + 5].trailing_zeros() as usize, s, self.occ())
     }
     pub fn in_check(&self) -> bool {
         self.check(self.side)
@@ -294,31 +320,71 @@ impl Position {
         self.side = 1 - s;
         self
     }
-    fn generate(&self, mut emit: impl FnMut(Move, Self)) {
+
+    // Between endpoints on the same ray (exclusive). Walking from the king
+    // would repeat the same work for every friendly candidate.
+    fn constraints(&self, king: usize, own: u64, occ: u64) -> (u64, u64) {
+        let enemy = 6 * (1 - self.side);
+        let m = &MASK[king];
+        let b = &self.bb[enemy..];
+        let leapers = (m[6 + self.side] & b[0]) | (m[4] & b[1]);
+        let mut evasion = match leapers.count_ones() {
+            0 => u64::MAX,
+            1 => leapers,
+            _ => 0,
+        };
+        let mut pinned = 0;
+        let orthogonal = (m[0] | m[1]) & (b[3] | b[4]);
+        let diagonal = (m[2] | m[3]) & (b[2] | b[4]);
+        for attacker in squares(orthogonal | diagonal) {
+            let between = BETWEEN[king][attacker];
+            let blockers = between & occ;
+            if blockers == 0 {
+                evasion &= between | bit(attacker)
+            } else if blockers.is_power_of_two() {
+                pinned |= blockers & own
+            }
+        }
+        (evasion, pinned)
+    }
+
+    // Each callback gets all legal destinations for one origin. Count-only
+    // callers can use popcount without creating any moves or child positions.
+    #[inline]
+    fn destinations<const COUNT: bool>(&self, mut emit: impl FnMut(usize, usize, u64)) {
         let s = self.side;
         let own = self.team(s);
         let opp = self.team(1 - s);
-        let o = own | opp;
-        // A stationary safe king can only become attacked by uncovering a ray.
-        // En passant also vacates the captured pawn square, so always check it.
-        let rays = &MASK[self.bb[6 * s + 5].trailing_zeros() as usize];
-        let sensitive = if self.in_check() {
-            u64::MAX
-        } else {
-            rays[0] | rays[1] | rays[2] | rays[3]
-        };
-        for piece in 0..6 {
+        let occ = own | opp;
+        let king = self.bb[6 * s + 5].trailing_zeros() as usize;
+        let (evasion, pinned) = self.constraints(king, own, occ);
+        let allowed = evasion & !own;
+        // Count pushes and captures by direction. Parallel captures onto
+        // the same destination are distinct. Pinned pawns and en passant
+        // need the origin-aware path below.
+        let pawns = self.bb[6 * s];
+        let bulk = COUNT && pawns & pinned == 0 && self.ep.is_none();
+        if bulk {
+            let advance = |b: u64| if s == 0 { b << 8 } else { b >> 8 };
+            let single = advance(pawns) & !occ;
+            let double = advance(single & (0xff << (16 + 24 * s))) & !occ;
+            let captures = advance(pawns);
+            emit(0, 0, (single | double) & allowed);
+            emit(0, 0, ((captures & 0x7f7f7f7f7f7f7f7f) << 1) & opp & allowed);
+            emit(0, 0, ((captures & 0xfefefefefefefefe) >> 1) & opp & allowed);
+        }
+        for piece in usize::from(bulk)..5 {
             for from in squares(self.bb[6 * s + piece]) {
                 let m = &MASK[from];
-                let slide = |k| line(o, from, k) | line(o, from, k + 1);
-                let dest = match piece {
+                let slide = |k| line(occ, from, k) | line(occ, from, k + 1);
+                let mut dest = match piece {
                     0 => {
-                        let mut d = m[6 + s] & (opp | self.ep.map_or(0, bit));
+                        let mut d = m[6 + s] & opp;
                         let step = if s == 0 { from + 8 } else { from - 8 };
-                        if bit(step) & o == 0 {
+                        if bit(step) & occ == 0 {
                             d |= bit(step);
                             if from / 8 == 1 + 5 * s {
-                                d |= bit(from ^ 16) & !o
+                                d |= bit(from ^ 16) & !occ
                             }
                         }
                         d
@@ -326,54 +392,121 @@ impl Position {
                     1 => m[4],
                     2 => slide(2),
                     3 => slide(0),
-                    4 => slide(0) | slide(2),
-                    _ => {
-                        let mut d = m[5];
-                        let r = self.rights >> (s * 2);
-                        let offset = 56 * s;
-                        if r & 3 != 0 && !self.in_check() {
-                            if r & 1 != 0
-                                && o & (0x60 << offset) == 0
-                                && !self.attacked(from + 1, s)
-                            {
-                                d |= bit(from + 2)
-                            }
-                            if r & 2 != 0 && o & (0xe << offset) == 0 && !self.attacked(from - 1, s)
-                            {
-                                d |= bit(from - 2)
-                            }
-                        }
-                        d
-                    }
-                };
-                for to in squares(dest & !own) {
-                    let range = if piece == 0 && !(8..56).contains(&to) {
-                        1..=4
-                    } else {
-                        0..=0
-                    };
-                    for promo in range {
-                        let mv = Move {
-                            from,
-                            to,
-                            piece,
-                            promo,
-                        };
-                        let p = self.next(mv);
-                        let verify = piece == 5
-                            || sensitive & bit(from) != 0
-                            || (piece == 0 && Some(to) == self.ep);
-                        if !verify || !p.check(s) {
-                            emit(mv, p)
+                    _ => slide(0) | slide(2),
+                } & allowed;
+                if pinned & bit(from) != 0 {
+                    let rays = &MASK[king];
+                    for &ray in &rays[..4] {
+                        if ray & bit(from) != 0 {
+                            dest &= ray;
+                            break;
                         }
                     }
                 }
+                // En passant can remove a checker away from the destination
+                // or expose a rook behind both pawns. Check the resulting board.
+                if piece == 0
+                    && let Some(to) = self.ep
+                    && m[6 + s] & bit(to) != 0
+                    && !self
+                        .next(Move {
+                            piece,
+                            from,
+                            to,
+                            promo: 0,
+                        })
+                        .check(s)
+                {
+                    dest |= bit(to);
+                }
+                if dest != 0 {
+                    emit(piece, from, dest)
+                }
             }
         }
+        let mut targets = MASK[king][5] & !own;
+        let without_king = occ ^ bit(king);
+        if targets.count_ones() >= 3 {
+            // In an open position union attacks once instead of tracing four
+            // rays from each king destination. Remove our king for x-rays.
+            let b = &self.bb[6 * (1 - s)..];
+            let pawns = if s == 0 { b[0] >> 8 } else { b[0] << 8 };
+            let mut danger = MASK[b[5].trailing_zeros() as usize][5]
+                | (pawns & 0x7f7f7f7f7f7f7f7f) << 1
+                | (pawns & 0xfefefefefefefefe) >> 1;
+            for i in squares(b[1]) {
+                danger |= MASK[i][4]
+            }
+            for i in squares(b[2] | b[4]) {
+                danger |= line(without_king, i, 2) | line(without_king, i, 3)
+            }
+            for i in squares(b[3] | b[4]) {
+                danger |= line(without_king, i, 0) | line(without_king, i, 1)
+            }
+            targets &= !danger;
+        } else {
+            for to in squares(targets) {
+                if self.attacked_with(to, s, without_king) {
+                    targets ^= bit(to)
+                }
+            }
+        }
+        let rights = self.rights >> (s * 2);
+        let offset = s * 56;
+        if rights & 3 != 0 && evasion == u64::MAX {
+            if rights & 1 != 0
+                && occ & (0x60 << offset) == 0
+                && targets & bit(king + 1) != 0
+                && !self.attacked_with(king + 2, s, without_king)
+            {
+                targets |= bit(king + 2)
+            }
+            if rights & 2 != 0
+                && occ & (0xe << offset) == 0
+                && targets & bit(king - 1) != 0
+                && !self.attacked_with(king - 2, s, without_king)
+            {
+                targets |= bit(king - 2)
+            }
+        }
+        if targets != 0 {
+            emit(5, king, targets)
+        }
+    }
+    #[inline]
+    fn generate(&self, mut emit: impl FnMut(Move)) {
+        self.destinations::<false>(|piece, from, dest| {
+            for to in squares(dest) {
+                if piece == 0 && !(8..56).contains(&to) {
+                    for promo in 1..=4 {
+                        emit(Move {
+                            piece,
+                            from,
+                            to,
+                            promo,
+                        })
+                    }
+                } else {
+                    emit(Move {
+                        piece,
+                        from,
+                        to,
+                        promo: 0,
+                    })
+                }
+            }
+        })
+    }
+    pub(crate) fn legal_into(&self, v: &mut Vec<Move>) {
+        v.clear();
+        self.generate(|m| v.push(m));
+    }
+    pub(crate) fn irreversible_since(&self, prev: &Self) -> bool {
+        self.half == 0 || self.rights != prev.rights
     }
     pub fn legal(&self) -> Vec<Move> {
         let mut v = Vec::with_capacity(48);
-        self.generate(|m, _| v.push(m));
+        self.legal_into(&mut v);
         v
     }
     pub fn play(&self, uci: &str) -> Option<Self> {
@@ -386,8 +519,18 @@ impl Position {
         if depth == 0 {
             return 1;
         }
+
         let mut n = 0;
-        self.generate(|_, p| n += if depth == 1 { 1 } else { p.perft(depth - 1) });
+        if depth == 1 {
+            self.destinations::<true>(|piece, _, targets| {
+                n += targets.count_ones() as u64;
+                if piece == 0 {
+                    n += 3 * (targets & 0xff000000000000ff).count_ones() as u64
+                }
+            });
+        } else {
+            self.generate(|mv| n += self.next(mv).perft(depth - 1));
+        }
         n
     }
 }

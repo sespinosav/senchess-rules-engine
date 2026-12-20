@@ -13,3 +13,7 @@ Use the supplied Senchess tower, king, piece paths, Cinzel wordmark, Spectral he
 ## Interaction
 
 Use click, tap or arrow keys and Enter. Escape clears selection. Use a modal for promotion, FEN and reset. Keep feedback still. The last valid state survives a failed request. Retry the same branch. An independent Chromium review at 320×640 found ambiguity about stale timing during failure. The error now identifies the last accepted position and each accepted ply carries its own time. Test again with a physical phone and screen reader before accessibility certification. English only.
+
+## 0.2 · Pending moves
+
+Only preview a UCI move from the most recent legal list. The provisional board can be flipped. Show “Confirming move…” and blank timing fields during validation. Keep the last accepted history and disable further moves until the result arrives. Restore the last confirmed board on failure. At 320 px wide the interrupted castling, black en passant and underpromotion paths each recovered with one accepted move on retry.

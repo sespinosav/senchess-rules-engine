@@ -21,6 +21,7 @@ let game,
   timings = [],
   selected = "",
   flipped = false,
+  pending = "",
   busy = false,
   retry;
 const board = $("board");
@@ -63,6 +64,32 @@ function paint(node, ch) {
     (white ? "#a3773e" : "#edc17e") +
     '" stroke-width="1.5"/></svg>';
 }
+// Visual projection of a UCI move from the last server-supplied legal list.
+// Never write game, history or engine timings until AWS confirms the move.
+function preview(squares, uci) {
+  const from = uci.slice(0, 2),
+    to = uci.slice(2, 4);
+  const piece = squares[from],
+    kind = piece.toLowerCase();
+  if (kind === "p" && from[0] !== to[0] && !squares[to]) {
+    delete squares[to[0] + from[1]];
+  }
+  if (
+    kind === "k" &&
+    Math.abs(files.indexOf(from[0]) - files.indexOf(to[0])) === 2
+  ) {
+    const short = to[0] === "g";
+    const rook = (short ? "h" : "a") + from[1];
+    squares[(short ? "f" : "d") + from[1]] = squares[rook];
+    delete squares[rook];
+  }
+  delete squares[from];
+  squares[to] = uci[4]
+    ? color(piece) === "white"
+      ? uci[4].toUpperCase()
+      : uci[4]
+    : piece;
+}
 function draw() {
   if (!game) return;
   const focused = board.contains(document.activeElement)
@@ -79,11 +106,13 @@ function draw() {
         else squares[files[f++] + (8 - i)] = c;
       }
     });
+  if (pending) preview(squares, pending);
   const turn = game.sideToMove === "white" ? "White" : "Black";
   $("turn").textContent = titles[game.status] || turn + " to move";
-  const options = selected
-    ? game.legal.filter((m) => m.startsWith(selected))
-    : [];
+  const options =
+    !pending && selected
+      ? game.legal.filter((m) => m.startsWith(selected))
+      : [];
   const info =
     game.status === "checkmate"
       ? (turn === "White" ? "Black" : "White") + " wins."
@@ -97,7 +126,12 @@ function draw() {
           " → " +
           [...new Set(options.map((m) => m.slice(2, 4)))].join(", ")
         : "Select a piece to see its legal moves.");
-  $("legal").textContent = game.legal.length;
+  $("legal").textContent = pending ? "—" : game.legal.length;
+  if (pending) {
+    $("turn").textContent = "Confirming move…";
+    $("hint").textContent = pending.slice(0, 2) + " → " + pending.slice(2);
+    $("time").textContent = $("rtt").textContent = "—";
+  }
   board.replaceChildren();
   for (let n = 0; n < 64; n++) {
     const i = flipped ? 63 - n : n,
@@ -110,10 +144,13 @@ function draw() {
     node.className =
       "square" +
       (((i % 8) + (i >> 3)) % 2 ? " dark" : "") +
-      (moves.at(-1)?.includes(s) ? " last" : "") +
-      (selected === s ? " selected" : "") +
+      ((pending || moves.at(-1))?.includes(s) ? " last" : "") +
+      (!pending && selected === s ? " selected" : "") +
       (target ? (ch ? " target capture" : " target") : "") +
-      (game.check && ch?.toLowerCase() === "k" && color(ch) === game.sideToMove
+      (!pending &&
+      game.check &&
+      ch?.toLowerCase() === "k" &&
+      color(ch) === game.sideToMove
         ? " danger"
         : "");
     node.setAttribute(
@@ -122,7 +159,7 @@ function draw() {
         (ch ? " " + color(ch) + " " + names[ch.toLowerCase()] : " empty") +
         (target ? " legal destination" : ""),
     );
-    node.setAttribute("aria-pressed", String(s === selected));
+    node.setAttribute("aria-pressed", String(!pending && s === selected));
     if (ch) paint(node, ch);
     if (n % 8 === 0)
       node.insertAdjacentHTML("beforeend", "<small>" + s[1] + "</small>");
@@ -215,19 +252,24 @@ function historyView() {
   $("rtt").textContent = last ? last.ms.toFixed(0) + " ms" : "—";
 }
 async function request(fen, prefix, uci) {
-  if (busy) return;
+  if (busy || (uci && !game?.legal.includes(uci))) return;
   busy = true;
   board.setAttribute("aria-busy", "true");
   $("failure").hidden = true;
   $("problem").textContent = "";
   const then = performance.now();
   try {
-    const res = await fetch("/v1/play", {
+    const response = fetch("/v1/play", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ protocol: 1, fen, moves: prefix, uci }),
       signal: AbortSignal.timeout(8000),
     });
+    if (uci) {
+      pending = uci;
+      draw();
+    }
+    const res = await response;
     const data = await res.json();
     const ms = performance.now() - then;
     if (data.code === "INVALID_FEN") {
@@ -237,6 +279,7 @@ async function request(fen, prefix, uci) {
     }
     if (!res.ok) throw Error(data.code);
     $("fen").close();
+    pending = "";
     game = data;
     start = fen;
     moves = uci ? [...prefix, uci] : [...prefix];
@@ -248,6 +291,11 @@ async function request(fen, prefix, uci) {
     draw();
     historyView();
   } catch (e) {
+    if (pending) {
+      pending = "";
+      draw();
+      historyView();
+    }
     retry = () => request(fen, prefix, uci);
     if ($("fen").open) {
       $("problem").textContent = "Could not load. Try again.";

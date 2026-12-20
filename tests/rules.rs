@@ -12,3 +12,44 @@ fn kiwipete() {
         .unwrap();
     assert_eq!(p.perft(3), 97862)
 }
+
+#[test]
+fn published_special_positions() {
+    for (fen, depth, n) in [
+        ("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1", 5, 674624),
+        (
+            "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+            4,
+            422333,
+        ),
+        (
+            "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
+            4,
+            2103487,
+        ),
+        (
+            "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
+            4,
+            3894594,
+        ),
+    ] {
+        assert_eq!(Position::parse(fen).unwrap().perft(depth), n, "{fen}")
+    }
+}
+
+#[test]
+fn leaf_counter_matches_enumeration() {
+    let mut seed = 387231u64;
+    for _ in 0..100 {
+        let mut pos = Position::parse(START).unwrap();
+        for _ in 0..120 {
+            let legal = pos.legal();
+            assert_eq!(pos.perft(1), legal.len() as u64, "{}", pos.fen());
+            if legal.is_empty() {
+                break;
+            }
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            pos = pos.play(&legal[seed as usize % legal.len()].uci()).unwrap();
+        }
+    }
+}

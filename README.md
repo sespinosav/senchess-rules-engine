@@ -4,6 +4,14 @@
 
 A Rust standard-chess rules engine and a free board for playing both sides. Select a piece, select a destination, then inspect the legal reply count, engine time and end-to-end delay. Load a six-field FEN to start elsewhere. The browser keeps the current branch in memory. Reloading clears it.
 
+## Architecture
+
+[![How a move travels from the browser to AWS and back](docs/architecture.png)](docs/architecture.md)
+
+[Architecture guide](docs/architecture.md) · [Full-size SVG](docs/architecture.svg) · [Same-machine engine benchmarks](docs/benchmarks.md)
+
+The board previews a move from the last confirmed legal list while Rust validates it on AWS. It restores the prior position if the request fails. The browser displays server time and round trip separately.
+
 ## Try the service
 
 ```sh
@@ -34,6 +42,8 @@ export ENGINE_WS=wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live
 python tests/differential.py
 python tests/network.py
 python tests/browser.py
+python tests/latency.py
+python tests/preview.py
 ```
 
 ## Deployment
