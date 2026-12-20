@@ -138,14 +138,18 @@ function draw() {
     $("time").textContent = $("rtt").textContent = "—";
   }
   if (room && !pending) outcome(room);
-  board.replaceChildren();
+  // Keep focus and vector artwork on unchanged squares between frames.
   for (let n = 0; n < 64; n++) {
     const i = flipped ? 63 - n : n,
       s = files[i % 8] + (8 - (i >> 3)),
       ch = squares[s];
-    const node = document.createElement("button");
-    node.type = "button";
-    node.dataset.s = s;
+    const node = board.children[n] || document.createElement("button");
+    const changed = node.dataset.s !== s;
+    if (changed) {
+      node.type = "button";
+      node.dataset.s = s;
+      node.onclick = () => select(s);
+    }
     const target = options.some((m) => m.slice(2, 4) === s);
     node.className =
       "square" +
@@ -169,19 +173,22 @@ function draw() {
         (node.classList.contains("danger") ? " in check" : ""),
     );
     node.setAttribute("aria-pressed", String(!pending && s === selected));
-    if (ch) paint(node, ch);
-    if (shadow && s === origin) paint(node, shadow);
-    if (n % 8 === 0)
-      node.insertAdjacentHTML("beforeend", "<small>" + s[1] + "</small>");
-    if (n >= 56)
-      node.insertAdjacentHTML(
-        "beforeend",
-        '<small class="file">' + s[0] + "</small>",
-      );
-    node.onclick = () => select(s);
+    const artwork = (s === origin ? shadow : ch) || "";
+    if (changed || node.dataset.art !== artwork) {
+      node.replaceChildren();
+      node.dataset.art = artwork;
+      if (artwork) paint(node, artwork);
+      if (n % 8 === 0)
+        node.insertAdjacentHTML("beforeend", "<small>" + s[1] + "</small>");
+      if (n >= 56)
+        node.insertAdjacentHTML(
+          "beforeend",
+          '<small class="file">' + s[0] + "</small>",
+        );
+    }
     node.tabIndex =
       s === (focused || selected || (flipped ? "e7" : "e2")) ? 0 : -1;
-    board.append(node);
+    if (!node.parentNode) board.append(node);
   }
   if (focused)
     board.querySelector('[tabindex="0"]').focus({ preventScroll: true });
@@ -477,7 +484,7 @@ const explanation = {
   ROOM_FULL: "Both seats are taken.",
   GAME_ALREADY_FINISHED: "Game already ended.",
   INVALID_ACTION: "That action is unavailable.",
-  LIMIT: "Move limit reached. Open Position / FEN to continue.",
+  LIMIT: "Request too large. Send one move at a time.",
 };
 async function command(q) {
   if (busy) return;
@@ -546,7 +553,42 @@ async function command(q) {
     board.setAttribute("aria-busy", "false");
   }
 }
+// Verify the preview locally when WebAssembly is ready. AWS owns the revision.
+let localRules;
+Promise.resolve()
+  .then(() => WebAssembly.instantiateStreaming(fetch("/rules-1.wasm")))
+  .then(({ instance }) => {
+    localRules = instance.exports;
+    board.dataset.validator = "wasm";
+  })
+  .catch(() => {
+    board.dataset.validator = "server";
+  });
+function localLegal(fen, uci) {
+  if (!localRules) return true;
+  try {
+    const bytes = new TextEncoder().encode(fen + "\n" + uci);
+    if (bytes.length > 134) return false;
+    new Uint8Array(
+      localRules.memory.buffer,
+      localRules.input(),
+      bytes.length,
+    ).set(bytes);
+    return localRules.legal(bytes.length) === 1;
+  } catch {
+    localRules = undefined;
+    board.dataset.validator = "server";
+    return true;
+  }
+}
 function request(fen, prefix, uci) {
+  if (game && !localLegal(game.fen, uci)) {
+    feedback.play("error");
+    $("failure").hidden = false;
+    $("failure").firstElementChild.textContent =
+      "Position changed. Refreshing the board.";
+    return sync();
+  }
   if (game?.legal.includes(uci))
     return command(
       payload("move.submit", {

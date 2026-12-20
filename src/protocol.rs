@@ -16,6 +16,26 @@ pub fn evaluate(body: &str) -> (u16, Value) {
     if body.len() > 8192 {
         return (413, json!({"code":"LIMIT"}));
     }
+    run(body, None)
+}
+
+/// Advance an authenticated checkpoint. Prior contains canonical positions
+/// since the last irreversible transition, excluding the current board.
+pub fn resume(fen: &str, prior: &[String], uci: &str) -> (u16, Value) {
+    run(
+        &json!({"protocol":1,"fen":fen,"uci":uci}).to_string(),
+        Some(prior),
+    )
+}
+
+/// Cold path for restoring a trusted stored game after undo or migration.
+pub fn restore(fen: &str, moves: &[String], uci: Option<&str>) -> (u16, Value) {
+    run(
+        &json!({"protocol":1,"fen":fen,"moves":moves,"uci":uci}).to_string(),
+        Some(&[]),
+    )
+}
+fn run(body: &str, prior: Option<&[String]>) -> (u16, Value) {
     let Ok(mut req) = serde_json::from_str::<Request>(body) else {
         return (400, json!({"code":"BAD_REQUEST"}));
     };
@@ -24,7 +44,7 @@ pub fn evaluate(body: &str) -> (u16, Value) {
     }
     let submitted = req.uci.is_some();
     req.moves.extend(req.uci);
-    if req.moves.len() > 512 {
+    if prior.is_some_and(|h| h.len() > 150) {
         return (413, json!({"code":"LIMIT"}));
     }
     let start = Instant::now();
@@ -33,8 +53,16 @@ pub fn evaluate(body: &str) -> (u16, Value) {
     };
     let mut legal = pos.legal();
     let mut replies = Vec::with_capacity(48);
-    let mut history = vec![pos.key(&legal)];
-    let mut verdict = pos.status(&legal, 1);
+    let mut history = Vec::new();
+    for fen in prior.unwrap_or_default() {
+        let Some(p) = Position::parse(fen) else {
+            return (422, json!({"code":"INVALID_FEN"}));
+        };
+        history.push(p)
+    }
+    let key = pos.key(&legal);
+    let mut verdict = pos.status(&legal, 1 + history.iter().filter(|&&p| p == key).count());
+    history.push(key);
     let mut san = Vec::with_capacity(req.moves.len());
     let mut elapsed = None;
     for (i, uci) in req.moves.iter().enumerate() {
@@ -68,8 +96,10 @@ pub fn evaluate(body: &str) -> (u16, Value) {
     }
     let claim_moves = pos.intended_claims(&legal, &history);
     let total = start.elapsed().as_nanos() as u64;
-    (
-        200,
-        json!({"protocol":1,"version":san.len(),"san":san,"fen":pos.fen(),"status":verdict.0,"claimable":verdict.1,"claim_moves":claim_moves,"check":pos.in_check(),"in_check":pos.in_check(),"checked_king_square":pos.checked_square(),"position_hash":hash,"clock":null,"sideToMove":if pos.black(){"black"}else{"white"},"legal":legal.into_iter().map(|m|m.uci()).collect::<Vec<_>>(),"engineNs":elapsed,"totalNs":total}),
-    )
+    let mut result = json!({"protocol":1,"version":san.len(),"san":san,"fen":pos.fen(),"status":verdict.0,"claimable":verdict.1,"claim_moves":claim_moves,"check":pos.in_check(),"in_check":pos.in_check(),"checked_king_square":pos.checked_square(),"position_hash":hash,"clock":null,"sideToMove":if pos.black(){"black"}else{"white"},"legal":legal.into_iter().map(|m|m.uci()).collect::<Vec<_>>(),"engineNs":elapsed,"totalNs":total});
+    if prior.is_some() {
+        history.pop();
+        result["prior"] = json!(history.iter().map(Position::fen).collect::<Vec<_>>());
+    }
+    (200, result)
 }

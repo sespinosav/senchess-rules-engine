@@ -1,4 +1,4 @@
-use sanchess_rules_engine::clock::{Clock, Control};
+use senchess_rules_engine::clock::{Clock, Control};
 use serde_json::{Value, json};
 
 fn timer(mode: &str, c: Value) -> (Control, Clock) {

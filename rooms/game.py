@@ -203,6 +203,7 @@ def create(q, now, actor):
         g["players"] = {"white": player(None), "black": player(actor)}
     r = dict(
         clocks=[],
+        prior=[],
         state=g,
         deadline=None,
         invite=token() if mode != "free_play" else None,
@@ -235,7 +236,8 @@ def decisive_result(g, color):
     can_mate = rust(dict(mating_side=color, fen=g["board"]["fen"]))
     if can_mate is None:
         raise ValueError("invalid position in stored room")
-    return side[color] if can_mate else "draw"
+    g["mate_evidence"] = can_mate
+    return "draw" if can_mate == "impossible" else side[color]
 
 
 def expire(r, now):
@@ -285,7 +287,12 @@ def advance(r, q, now, color):
     u = q.get("uci")
     if not isinstance(u, str) or u not in b["legal_moves"]:
         return "ILLEGAL_MOVE"
-    code, x = rust(dict(protocol=1, fen=g["initial_fen"], moves=b["moves_uci"], uci=u))
+    if "prior" in r:
+        code, x = rust(dict(checkpoint=b["fen"], prior=r["prior"], uci=u))
+        if code == 200:
+            x["san"] = b["moves_san"] + x["san"]
+    else:
+        code, x = rust(dict(checkpoint=g["initial_fen"], moves=b["moves_uci"], uci=u))
     if code != 200:
         return x["code"]
     elapsed = now - (
@@ -312,6 +319,7 @@ def advance(r, q, now, color):
         r.setdefault("clocks", []).append(g["clock"])
         g["clock"] = t["clock"]
         r["deadline"] = t["deadline"]
+    r["prior"] = x.pop("prior")
     g["board"] = board(
         x, b["moves_uci"] + [u], b["position_hashes"] + [x["position_hash"]]
     )
@@ -438,7 +446,10 @@ def action(r, q, now, color):
         and b["ply"]
     ):
         moves = b["moves_uci"][:-1]
-        _, x = rust(dict(protocol=1, fen=g["initial_fen"], moves=moves))
+        code, x = rust(dict(checkpoint=g["initial_fen"], moves=moves))
+        if code != 200:
+            return "UNAVAILABLE"
+        r["prior"] = x.pop("prior")
         g["board"] = board(x, moves, b["position_hashes"][:-1])
         if g["clock"]:
             clock = r["clocks"].pop()
@@ -452,6 +463,7 @@ def action(r, q, now, color):
             draw_offer=None,
             result=dict(winner=None, reason=None),
         )
+        g.pop("mate_evidence", None)
         g["move_telemetry"].pop()
         r.pop("penalized_ply", None)
         return "sync.state"

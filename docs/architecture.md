@@ -1,4 +1,4 @@
-# Sanchess Rules Engine 0.5 · architecture and game lifecycle
+# Senchess Rules Engine 1.0 · architecture and game lifecycle
 
 [Play](https://engine.senchess.io) · [Command dictionary](contract.md) · [Examples](examples.json) · [Implementation plan](implementation.md)
 
@@ -6,7 +6,7 @@
 
 **The core contract is position + supplied move → new position or rejection.** Every legal destination is an option for the caller. The Rust library has no strategy, scoring, player directory, seat or network dependency. The following infrastructure belongs to the API and demonstration board. It is optional for library consumers.
 
-The browser can preview a move immediately because the last confirmed position already contains the legal moves. A game changes only after a successful compare-and-swap in Valkey. AWS runs the deployed system in us-east-1.
+The browser can preview a move immediately because the last confirmed position already contains the legal moves. The Rust WebAssembly module also checks the local preview when available. A signed game commits in DynamoDB. Demo rooms commit in Valkey. AWS runs the deployed system in us-east-1.
 
 ## Boundaries
 
@@ -24,7 +24,9 @@ The browser can preview a move immediately because the last confirmed position a
 
 ![Owner request lifecycle](diagrams/ownership.svg)
 
-The [owner protocol](ownership.md) accepts consumer-signed envelopes on both transports. The private coordinator checks the source bucket, verifies the exact signed bytes through a dedicated Rust adapter and atomically checks time, nonce and per-key limits in Valkey. The [owner dispatcher](../rooms/owned.py) gates both reads and writes against the stored fingerprint. It has no seat enrollment or peer fan-out. The game key starts with og_. Clock flags are settled on observation. A private DynamoDB row keyed by owner and game preserves the finalized snapshot outside the hot cache. The export worker skips this row type.
+The [owner protocol](ownership.md) accepts consumer-signed envelopes on both transports. The private coordinator checks the source bucket, verifies the exact signed bytes through a dedicated Rust adapter and atomically checks time, nonce and per-key limits in Valkey. The [owner dispatcher](../rooms/owned.py) gates both reads and writes against the stored fingerprint. It has no seat enrollment or peer fan-out. The game key starts with og_. Clock flags are settled on observation. The private referee uses a [gateway endpoint](../infra/sessions.yaml) to reach senchess-sessions. [Strong reads and conditional writes](../rooms/sessions.py) compare the holder, revision and lock flag. A conflict causes the dispatcher to read again and recheck authorization. A successful response follows the write. Rotation and finalization use the same path. The dedicated table has point-in-time recovery and no analytics stream.
+
+The session stores the latest FEN plus exact normalized positions since the last irreversible move. A normal update computes one transition. Undo replays the remaining prefix and restores the turn-start clock. This bounds the repetition work. Compressing and transmitting the complete history still costs more as games grow. Snapshots larger than 350,000 compressed bytes use immutable numbered references with unique part IDs and a single transaction. Superseded active parts expire. [DynamoDB transaction limits](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html) and transport limits still apply.
 
 The test site is its own consumer. Its delivery Lambda loads one encrypted demo signing seed from Parameter Store with a scoped role. A different message prefix, pinned public key, gm_ namespace and the board adapter keep guest credentials separate from direct owner games. The following diagrams describe this demo path.
 
@@ -54,7 +56,7 @@ Board -- move.submit (game, seat, expected ply, UCI) --> delivery
   |                                      private Lambda A or B
   |                                           | read.lua -> TIME + old room
   |                                           | validate actor, deadline, turn, ply
-  |                                           | Rust replay, legal mask, SAN, clock
+  |                                           | Rust update, legal mask, SAN, clock
   |                                           | store.lua -> compare old bytes
   |                                           | conflict -> reread, retry up to 5
   |                                           | commit -> state + next due score
@@ -80,7 +82,7 @@ any incoming command ----------------------+                   |
                                            early   -> keep current deadline
 
 close / mate / draw / flag -> REVIEW -> undo returns to play
-owner game.finalize -> immutable CAS + pending_archive
+demo game.finalize -> immutable CAS + pending_archive
     -> DynamoDB transaction -> acknowledgement -> 24 h hot retention
             | failure -> minute sweep retries with same game key
             +-> INSERT stream -> Parquet -> projected Athena table

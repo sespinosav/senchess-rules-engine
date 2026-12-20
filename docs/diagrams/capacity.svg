@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 480" width="1080" height="480" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif"><title id="title">Cost of a local move</title><desc id="desc">Four Rust workers   /   Ten moves per active board   /   Microseconds per move   /   Lower is faster</desc>
+<rect x="0" y="0" width="1080.00" height="480" rx="20" fill="#091528"/>
+<text x="38" y="44" font-size="16" font-weight="700" fill="#ffda88" text-anchor="start">S E N C H E S S    /    R U L E S    E N G I N E</text>
+<text x="1040" y="44" font-size="16" font-weight="700" fill="#b6c9df" text-anchor="end">v1.0   /   APPLE A18 PRO</text>
+<text x="38" y="98" font-size="39" font-weight="700" fill="#fff6df" text-anchor="start">Cost of a local move</text>
+<text x="38" y="135" font-size="21" font-weight="500" fill="#b6c9df" text-anchor="start">Four Rust workers   /   Ten moves per active board   /   Microseconds per move   /   Lower is faster</text>
+<rect x="42" y="166" width="14.00" height="14" rx="3" fill="#81e4c3"/>
+<text x="66" y="180" font-size="20" font-weight="700" fill="#81e4c3" text-anchor="start">Median</text>
+<rect x="212" y="166" width="14.00" height="14" rx="3" fill="#ffda88"/>
+<text x="236" y="180" font-size="20" font-weight="700" fill="#ffda88" text-anchor="start">p95</text>
+<rect x="382" y="166" width="14.00" height="14" rx="3" fill="#90baff"/>
+<text x="406" y="180" font-size="20" font-weight="700" fill="#90baff" text-anchor="start">p99</text>
+<text x="40" y="246" font-size="21" font-weight="700" fill="#fff6df" text-anchor="start">1,000 games</text>
+<rect x="229" y="219" width="264.92" height="9" rx="4" fill="#81e4c3"/>
+<text x="503.924" y="229" font-size="16" font-weight="500" fill="#81e4c3" text-anchor="start">12.04</text>
+<rect x="229" y="236" width="427.15" height="9" rx="4" fill="#ffda88"/>
+<text x="666.152" y="246" font-size="16" font-weight="500" fill="#ffda88" text-anchor="start">19.42</text>
+<rect x="229" y="253" width="506.90" height="9" rx="4" fill="#90baff"/>
+<text x="745.902" y="263" font-size="16" font-weight="500" fill="#90baff" text-anchor="start">23.04</text>
+<text x="1038" y="246" font-size="20" font-weight="600" fill="#b6c9df" text-anchor="end">274,412 moves/s</text>
+<text x="40" y="326" font-size="21" font-weight="700" fill="#fff6df" text-anchor="start">10,000 games</text>
+<rect x="229" y="299" width="179.67" height="9" rx="4" fill="#81e4c3"/>
+<text x="418.674" y="309" font-size="16" font-weight="500" fill="#81e4c3" text-anchor="start">8.17</text>
+<rect x="229" y="316" width="349.25" height="9" rx="4" fill="#ffda88"/>
+<text x="588.25" y="326" font-size="16" font-weight="500" fill="#ffda88" text-anchor="start">15.88</text>
+<rect x="229" y="333" width="400.60" height="9" rx="4" fill="#90baff"/>
+<text x="639.598" y="343" font-size="16" font-weight="500" fill="#90baff" text-anchor="start">18.21</text>
+<text x="1038" y="326" font-size="20" font-weight="600" fill="#b6c9df" text-anchor="end">375,472 moves/s</text>
+<text x="40" y="406" font-size="21" font-weight="700" fill="#fff6df" text-anchor="start">100,000 games</text>
+<rect x="229" y="379" width="184.25" height="9" rx="4" fill="#81e4c3"/>
+<text x="423.25" y="389" font-size="16" font-weight="500" fill="#81e4c3" text-anchor="start">8.38</text>
+<rect x="229" y="396" width="319.92" height="9" rx="4" fill="#ffda88"/>
+<text x="558.924" y="406" font-size="16" font-weight="500" fill="#ffda88" text-anchor="start">14.54</text>
+<rect x="229" y="413" width="368.50" height="9" rx="4" fill="#90baff"/>
+<text x="607.5" y="423" font-size="16" font-weight="500" fill="#90baff" text-anchor="start">16.75</text>
+<text x="1038" y="406" font-size="20" font-weight="600" fill="#b6c9df" text-anchor="end">384,824 moves/s</text>
+</svg>

@@ -1333,7 +1333,13 @@ pre {
 }
 /* Keep both ordinary clock editors in view on a phone. */
 @media (max-width: 740px) {
-  #reset:has(#different:checked) :is(#sideHelp, #switchNote) {
+  #reset:has(#different:checked) #switchNote {
+    display: block;
+    margin: 3px 0;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  #reset:has(#different:checked) #sideHelp {
     display: none;
   }
   #reset:has(#different:checked) #colors label {
@@ -1388,7 +1394,14 @@ pre {
     padding: 5px;
     margin-top: 0;
   }
+  #reset:has(#different:checked) .setup {
+    gap: 4px;
+    margin-top: 4px;
+  }
+  #reset:has(#different:checked) .actions {
+    padding: 4px 0;
+  }
   #reset:has(#different:checked) .setup section + section {
-    padding-top: 6px;
+    padding-top: 4px;
   }
 }

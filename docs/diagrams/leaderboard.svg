@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 605" width="1080" height="605" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif"><title id="title">Legal move generation</title><desc id="desc">Geometric mean across seven tests   /   Million legal leaves per second   /   Higher is faster</desc>
+<rect x="0" y="0" width="1080.00" height="605" rx="20" fill="#091528"/>
+<text x="38" y="44" font-size="16" font-weight="700" fill="#ffda88" text-anchor="start">S E N C H E S S    /    R U L E S    E N G I N E</text>
+<text x="1040" y="44" font-size="16" font-weight="700" fill="#b6c9df" text-anchor="end">v1.0   /   APPLE A18 PRO</text>
+<text x="38" y="98" font-size="39" font-weight="700" fill="#fff6df" text-anchor="start">Legal move generation</text>
+<text x="38" y="135" font-size="21" font-weight="500" fill="#b6c9df" text-anchor="start">Geometric mean across seven tests   /   Million legal leaves per second   /   Higher is faster</text>
+<rect x="28" y="169" width="1024.00" height="66" rx="9" fill="#302c27"/>
+<rect x="28" y="169" width="6.00" height="66" rx="3" fill="#ffda88"/>
+<text x="52" y="211" font-size="21" font-weight="700" fill="#ffda88" text-anchor="start">01</text>
+<text x="108" y="211" font-size="25" font-weight="700" fill="#ffda88" text-anchor="start">Senchess 1.0</text>
+<rect x="331" y="194" width="544.00" height="16" rx="8" fill="#263951"/>
+<rect x="331" y="194" width="544.00" height="16" rx="6" fill="#ffda88"/>
+<text x="1020" y="212" font-size="28" font-weight="700" fill="#ffda88" text-anchor="end">1,355.4</text>
+<rect x="28" y="243" width="1024.00" height="66" rx="9" fill="#12233a"/>
+<text x="52" y="285" font-size="21" font-weight="700" fill="#b6c9df" text-anchor="start">02</text>
+<text x="108" y="285" font-size="25" font-weight="700" fill="#b6c9df" text-anchor="start">GigaChess</text>
+<rect x="331" y="268" width="544.00" height="16" rx="8" fill="#263951"/>
+<rect x="331" y="268" width="409.44" height="16" rx="6" fill="#83aedb"/>
+<text x="1020" y="286" font-size="28" font-weight="700" fill="#b6c9df" text-anchor="end">1,020.1</text>
+<rect x="28" y="317" width="1024.00" height="66" rx="9" fill="#12233a"/>
+<text x="52" y="359" font-size="21" font-weight="700" fill="#b6c9df" text-anchor="start">03</text>
+<text x="108" y="359" font-size="25" font-weight="700" fill="#b6c9df" text-anchor="start">Disservin</text>
+<rect x="331" y="342" width="544.00" height="16" rx="8" fill="#263951"/>
+<rect x="331" y="342" width="139.81" height="16" rx="6" fill="#83aedb"/>
+<text x="1020" y="360" font-size="28" font-weight="700" fill="#b6c9df" text-anchor="end">348.4</text>
+<rect x="28" y="391" width="1024.00" height="66" rx="9" fill="#12233a"/>
+<text x="52" y="433" font-size="21" font-weight="700" fill="#b6c9df" text-anchor="start">04</text>
+<text x="108" y="433" font-size="25" font-weight="700" fill="#b6c9df" text-anchor="start">Stockfish</text>
+<rect x="331" y="416" width="544.00" height="16" rx="8" fill="#263951"/>
+<rect x="331" y="416" width="103.17" height="16" rx="6" fill="#83aedb"/>
+<text x="1020" y="434" font-size="28" font-weight="700" fill="#b6c9df" text-anchor="end">257.1</text>
+<rect x="28" y="465" width="1024.00" height="66" rx="9" fill="#12233a"/>
+<text x="52" y="507" font-size="21" font-weight="700" fill="#b6c9df" text-anchor="start">05</text>
+<text x="108" y="507" font-size="25" font-weight="700" fill="#b6c9df" text-anchor="start">Ethereal</text>
+<rect x="331" y="490" width="544.00" height="16" rx="8" fill="#263951"/>
+<rect x="331" y="490" width="14.35" height="16" rx="6" fill="#83aedb"/>
+<text x="1020" y="508" font-size="28" font-weight="700" fill="#b6c9df" text-anchor="end">35.8</text>
+<text x="40" y="574" font-size="23" font-weight="700" fill="#81e4c3" text-anchor="start">Senchess led 7 of 7 tests</text>
+<text x="1040" y="574" font-size="20" font-weight="500" fill="#b6c9df" text-anchor="end">1 worker   /   9 timed rounds   /   20 Dec 2026</text>
+</svg>

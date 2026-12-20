@@ -32,7 +32,8 @@ os.environ.update(
     AWS_DEFAULT_REGION="us-east-1",
     AWS_EC2_METADATA_DISABLED="true",
 )
-import hot, proof, edge
+import hot, proof, edge, sessions
+from owner import rotate
 
 hot.db = fakeredis.FakeRedis(decode_responses=True)
 hot.read, hot.store, hot.limit = [
@@ -41,7 +42,28 @@ hot.read, hot.store, hot.limit = [
 ]
 edge.invoke = lambda e: hot.handler(e, None)
 records = {}
-edge.ddb.put_item = lambda **q: records.setdefault(q["Item"]["pk"]["S"], q["Item"])
+
+
+def put(**q):
+    row = q["Item"]
+    key = row["pk"]["S"]
+    prev = records.get(key)
+    cond = q.get("ExpressionAttributeValues")
+    if (not cond and prev) or (
+        cond
+        and (
+            not prev
+            or prev["revision"] != cond[":v"]
+            or prev["holder"] != cond[":owner"]
+            or prev["locked"] != cond[":open"]
+        )
+    ):
+        raise edge.ddb.exceptions.ConditionalCheckFailedException({}, "PutItem")
+    records[key] = row
+
+
+sessions.client = lambda: edge.ddb
+edge.ddb.put_item = put
 edge.ddb.get_item = lambda **q: {"Item": records.get(q["Key"]["pk"]["S"])}
 edge.send = lambda *_: None
 seed = base64.b64encode(secrets.token_bytes(32)).decode()
@@ -94,13 +116,57 @@ for name in ["game.undo", "game.finalize", "move.submit", "draw.claim"]:
 assert call(request(sync), ws=True)["game"] == g
 end = call(request(dict(type="game.finalize", game_id=gid, revision=0)))["game"]
 assert end["finalized"] and len(records) == 1
-hot.db.delete("game:" + gid)
+hot.db.flushall()
 assert call(request(sync))["game"] == end
 assert call(request(sync, second), 403)["code"] == "UNAUTHORIZED_OWNER"
 assert (
     call(request(dict(type="game.undo", game_id=gid, revision=1)), 409)["code"]
     == "GAME_ALREADY_FINISHED"
 )
+keyed = dict(type="game.create", idempotency_key=secrets.token_hex(16))
+g = call(request(keyed))["game"]
+assert call(request(keyed))["game"] == g
+assert (
+    call(request(dict(keyed, time_control=None)), 409)["code"] == "IDEMPOTENCY_CONFLICT"
+)
+transfer = rotate(g, second)
+assert (
+    call(request(dict(transfer, signature=env["signature"])), 403)["code"]
+    == "UNAUTHORIZED_OWNER"
+)
+g = call(request(transfer))["game"]
+assert g["revision"] == 1 and g["owner_id"] == proof.fingerprint(transfer["public_key"])
+assert call(request(keyed), 403)["code"] == "UNAUTHORIZED_OWNER"
+assert (
+    call(request(dict(sync, game_id=g["game_id"])), 403)["code"] == "UNAUTHORIZED_OWNER"
+)
+
+
+def step(g, kind, **fields):
+    return call(
+        request(
+            dict(type=kind, game_id=g["game_id"], revision=g["revision"], **fields),
+            second,
+        )
+    )["game"]
+
+
+g = step(g, "move.submit", uci="e2e4")
+g = step(g, "move.submit", uci="e7e5")
+stale = sessions.read(g["game_id"], g["updated_at"])
+g = step(g, "draw.agree")
+assert g["result"]["winner"] == "draw"
+assert not sessions.write(stale, 3, g["owner_id"], g["updated_at"])
+g = step(g, "game.undo")
+assert g["board"]["moves_uci"] == ["e2e4"]
+g = step(g, "game.resign", side="white")
+assert g["result"]["winner"] == "black"
+g = step(g, "game.finalize")
+assert g["finalized"]
+assert not sessions.write(stale, g["revision"], g["owner_id"], g["updated_at"])
+g = step(call(request(dict(type="game.create"), second))["game"], "game.cancel")
+assert g["status"] == "REVIEW" and g["result"]["reason"] == "abort"
+hot.db.flushall()
 for choice in ("white", "black", "random"):
     r = call(dict(protocol=1, type="game.create", mode="pvp", creator_color=choice))
     g = r["game"]

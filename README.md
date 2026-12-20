@@ -1,8 +1,8 @@
-# Sanchess Rules Engine
+# Senchess Rules Engine
 
-[Play on engine.senchess.io](https://engine.senchess.io) · [Quickstart](docs/quickstart.md) · [Interactive API guide](https://engine.senchess.io/doc) · [Signed owner API](docs/ownership.md) · [Real payloads and responses](docs/examples.json) · [JSON Schema](docs/protocol.schema.json)
+[Release 1.0.0](docs/release-1.0.md) · [Play on engine.senchess.io](https://engine.senchess.io) · [Quickstart](docs/quickstart.md) · [Interactive API guide](https://engine.senchess.io/doc) · [Signed owner API](docs/ownership.md) · [Real payloads and responses](docs/examples.json) · [JSON Schema](docs/protocol.schema.json)
 
-**Sanchess Rules Engine is the standard chess rules engine.** It validates positions and submitted moves, enumerates legal continuations, adjudicates results and computes clocks. The caller chooses every move. For the standalone Rust library use `default-features = false`. Its inputs are independent of accounts, skill level, opponent software, transport and AWS.
+**Senchess Rules Engine is the standard chess rules engine.** It validates positions and submitted moves, enumerates legal continuations, adjudicates results and computes clocks. The caller chooses every move. For the standalone Rust library use `default-features = false`. Its inputs are independent of accounts, skill level, opponent software, transport and AWS.
 
 The website is a test board. Its HTTP and WebSocket adapters can hold a session across calls. The [rules](src/rules.rs), [clock](src/clock.rs) and [stateless contract](src/protocol.rs) can all run without the session service.
 
@@ -36,7 +36,7 @@ The diagram above shows the deployed test service. The seven detail views below 
 
 ![Preview e2e4 locally and verify the request at the service boundary](docs/diagrams/turn.svg)
 
-The browser previews e2e4 only if it appears in the last confirmed legal list. A gray piece marks the move until the reply. The delivery Lambda checks the version, command fields and size. For a stateless request it runs the Rust evaluator locally. For a room it calls a private Lambda that verifies the credential, seat, expected ply and deadline. The Rust transport binary verifies signatures separately from the chess library. [Delivery](rooms/edge.py) · [Private coordinator](rooms/hot.py) · [Rust bridge](src/bin/referee.rs)
+The browser checks e2e4 against the last confirmed legal list and the same Rust generator in WebAssembly when available. A gray piece marks the move until the reply. The delivery Lambda checks the version, command fields and size. For a stateless request it runs the Rust evaluator locally. For a room it calls a private Lambda that verifies the credential, seat, expected ply and deadline. The Rust transport binary verifies signatures separately from the chess library. [Delivery](rooms/edge.py) · [Private coordinator](rooms/hot.py) · [Rust bridge](src/bin/referee.rs)
 
 ### 3. Calculate legality in Rust
 
@@ -59,13 +59,15 @@ The generator uses established [bitboard techniques](https://www.chessprogrammin
 
 ![Two writers observe the same ply and only one advances the position](docs/diagrams/commit.svg)
 
-**ElastiCache for Valkey** holds the active room in a private VPC. A Lua read returns the room and server time. Rust computes the proposed state outside Valkey. A second script compares the entire previous record and commits the board, clock, socket binding and deadline index together. A competing writer reloads the room and rechecks its guards. No move depends on reaching a particular warm Lambda. [Read](rooms/read.lua) · [Commit](rooms/store.lua) · [Private network](infra/rooms.yaml)
+**Signed games** use strongly consistent reads and conditional writes in [DynamoDB](rooms/sessions.py). The current owner, previous revision and open state must match. This also applies to key rotation and finalization. The session survives loss of the Valkey data, though authentication still needs the rate limiter.
+
+For the **demo board**, ElastiCache for Valkey holds the active room in a private VPC. A Lua read returns the room and server time. Rust computes the proposed state outside Valkey. A second script compares the entire previous record and commits the board, clock, socket binding and deadline index together. A competing writer reloads the room and rechecks its guards. No move depends on reaching a particular warm Lambda. [Read](rooms/read.lua) · [Commit](rooms/store.lua) · [Private network](infra/rooms.yaml)
 
 ### 5. Settle the clock
 
 ![Five minutes minus four seconds plus two seconds gives four minutes and fifty-eight seconds](docs/diagrams/clock.svg)
 
-**Rust** uses integer milliseconds. Valkey supplies the authoritative time. At the exact deadline the active player flags before receiving a bonus. **SQS** schedules short deadlines. **EventBridge** triggers a minute sweep for longer deadlines and missed notifications. Both paths recheck the latest deadline, so an old timer cannot end a later turn early. A terminal notification may arrive after the cutoff. [Clock arithmetic](src/clock.rs) · [Time-control dictionary](docs/contract.md#clock-dictionary)
+**Rust** uses integer milliseconds. Valkey supplies the authoritative time. At the exact deadline the active player flags before receiving a bonus. Signed games settle on the next authenticated observation. For the demo board, **SQS** schedules short deadlines. **EventBridge** triggers a minute sweep for longer deadlines and missed notifications. Both paths recheck the latest deadline, so an old timer cannot end a later turn early. A terminal notification may arrive after the cutoff. [Clock arithmetic](src/clock.rs) · [Time-control dictionary](docs/contract.md#clock-dictionary)
 
 ### 6. Confirm, recover and archive
 
@@ -79,25 +81,23 @@ After the test board explicitly finalizes a session, **DynamoDB** stores the res
 
 ## How fast is the generator?
 
-**Sanchess 0.5 led all four fixtures in this run.** Median millions of legal leaves per second on the same Apple A18 Pro host, one worker and one process at a time, one warm-up and nine measured rounds. All 252 timed answers matched. Higher is faster.
+**Senchess ranked first against four other engines in all seven perft tests on the same Apple A18 Pro.** Each engine used one worker. The fastest rival was GigaChess. The lead ranged from 9.8% on tactics to 80.0% on the deeper opening tree.
 
-| Implementation | Start D5 | Kiwipete D4 | Endgame D6 | Promotion D5 |
-|---|---:|---:|---:|---:|
-| Sanchess Rules Engine 0.5 | 967.4 | 1519.8 | 1280.4 | 1309.7 |
-| Sanchess 0.5 without subtree cache | 953.1 | 1570.3 | 819.4 | 1355.6 |
-| Sanchess 0.4 | 516.0 | 839.8 | 540.2 | 758.1 |
-| GigaChess | 910.8 | 1406.2 | 865.1 | 1185.4 |
-| Stockfish | 261.4 | 325.0 | 214.1 | 272.2 |
-| Disservin | 340.2 | 402.8 | 330.5 | 375.8 |
-| Ethereal | 39.9 | 39.8 | 42.2 | 38.0 |
+[![Ranked geometric mean in millions of legal leaves per second. Senchess 1,355.4, GigaChess 1,020.1, Disservin 348.4, Stockfish 257.1 and Ethereal 35.8.](docs/diagrams/leaderboard.svg)](docs/benchmarks.md)
 
-The opening improved **1.87× over 0.4** and **3.70× over Stockfish** in this comparison. The previous version recomputed sliding rays for each destination, lost its parallel pawn count on irrelevant en passant targets and recursed through the last two levels. The new generator specializes by color and piece, looks up attacks, tests castling within the king danger mask and counts the last two plies directly.
+**How to read the charts.** D5 means five half-moves ahead. Each bar counts millions of legal move sequences reaching that depth per second. Higher is faster. Gold marks Senchess. Each panel scales to the fastest engine in that position. This test measures legal tree traversal, independent of playing strength or web latency.
 
-For depth five and above, the default perft path reuses identical two-ply subtrees within that call. The cache is empty at the start of each measurement. GigaChess led the uncached endgame comparison. Kiwipete uses no subtree cache in either build, so its timing spread illustrates run-to-run noise. These are legal tree counts on four fixtures. They measure neither Web latency nor playing strength.
+[![Ranked medians for each test, highlighting Senchess and the margin over the fastest rival.](docs/diagrams/fixtures.svg)](docs/benchmarks.md#seven-positions)
 
-[Raw 0.5 timings](docs/perft-0.5.csv) · [Methods and pinned revisions](docs/benchmarks.md) · [Reproduce the comparison](tools/perft/compare.py)
+For trees at depth five or deeper, the generator packs twelve piece bitboards into four exact bit planes. A fifth word includes castling rights and relevant en passant targets. A 32,768-slot table stores the two-ply count only for the current call. A hit requires full key equality. This reduced repeated work on the opening tree. **Opening D5 improved from 923.9 to 1,207.9 million leaves/s** against the previous release in the same run. The API does not invoke perft.
 
-**Live board latency** was 5.4 ms median to preview and 140 ms median for HTTP confirmation across [30 moves](docs/browser-0.5.csv). [Interactive guide](https://engine.senchess.io/doc) · [Screenshots and usability checks](docs/engineering/audit-ux-2026-12-20.md)
+[All 441 timings](docs/perft-1.0.csv) · [Versions and cache comparison](docs/benchmarks.md#seven-positions) · [Method and upstream revisions](docs/benchmarks.md#reproduce)
+
+### How much time does one move take?
+
+[![Local move latency at 1,000, 10,000 and 100,000 resident games, with median, p95 and p99.](docs/diagrams/capacity.svg)](docs/benchmarks.md#local-capacity)
+
+The four-worker local test measured **384,824 moves/s** at 100,000 resident games. Its median was 8.38 µs per checkpoint update. The browser also waits for the display, network, authentication and storage. [Production timings and limitations](docs/benchmarks.md#production-latency) · [Interactive API](https://engine.senchess.io/doc) · [Browser checks](docs/engineering/audit-ux-2026-12-20.md)
 
 ## Start a signed game
 
@@ -111,6 +111,23 @@ game = send({"type":"game.create"}, keys)
 game = send({"type":"move.submit", "game_id":game["game_id"],
              "revision":game["revision"], "uci":"e2e4"}, keys)
 print(game["board"]["moves_san"])
+```
+
+## Use Rust without the network
+
+Add the repository as a Cargo dependency with default features disabled. The browser target uses the same move generator. Only a trusted adapter should supply a stored checkpoint to `resume`. Call `evaluate` to validate a stateless request from scratch.
+
+```toml
+[dependencies]
+senchess-rules-engine = { git = "https://github.com/Controla-Club/senchess-rules-engine", tag = "v1.0.0", default-features = false }
+```
+
+```rust
+use senchess_rules_engine::{resume, START};
+
+let (code, state) = resume(START, &[], "e2e4");
+assert_eq!(code, 200);
+assert_eq!(state["san"][0], "e4");
 ```
 
 ## Try the website guest adapter with JSON
@@ -145,6 +162,9 @@ See the [FIDE coverage matrix and limits](docs/adjudication.md). The service sup
 Run these checks on stable Rust. The oracle and browser tests use an isolated Python environment with [test dependencies](tests/requirements.txt) and Playwright Chromium. Tests that use ENGINE_URL and ENGINE_WS create synthetic games. Point them at a test deployment.
 
 ```sh
+rustup target add wasm32-unknown-unknown
+sh infra/wasm.sh
+node tests/wasm.js
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked --release
@@ -156,6 +176,8 @@ python tools/schema.py
 cargo build --release --locked --bin referee
 python tests/guard.py
 python tests/ownership.py
+python tests/release.py
+python tests/web_release.py
 python tests/review.py
 python tests/invitations.py
 python tests/rooms.py

@@ -1,6 +1,6 @@
-# Sanchess Rules Engine · design and performance investigation
+# Senchess Rules Engine · design and performance investigation
 
-> Historical experiments from the first release. For the current generator, see the [0.5 measurements](benchmarks.md) and [rules coverage](adjudication.md).
+> Historical experiments from the first release. For the current generator, see the [1.0 measurements](benchmarks.md) and [rules coverage](adjudication.md).
 
 ## What this release measures
 
@@ -8,7 +8,7 @@ Players need a fast, correct answer to “may I move here?” and “what is leg
 
 ## Evidence and limits
 
-| Source examined | Decision for Sanchess Rules Engine |
+| Source examined | Decision for Senchess Rules Engine |
 |---|---|
 | [Lila](https://github.com/lichess-org/lila/tree/f821455) and [GameProxy](https://github.com/lichess-org/lila/blob/f821455/modules/round/src/main/GameProxy.scala) | A live match has an owner. The proxy keeps state and stages writes. Our free board can replay client-owned state. A future competitive path must persist accepted moves before acknowledging them. |
 | [lila-ws](https://github.com/lichess-org/lila-ws/tree/3dd14ad) | Dedicated socket traffic and Redis make sense for fan-out. For one person playing both sides, a managed socket with direct request/reply avoids a broker. |
@@ -29,7 +29,7 @@ Subtraction wraps modulo 2^64. Borrow runs through empty bits until the nearest 
 
 **King safety shortcut.** If the king is safe, the mover is a non-king, and the origin is off every ray through the king, removing it cannot expose a slider. Occupying the destination can only block or remove an attacker. Enemy leapers do not acquire new attack squares by a change of occupancy. En passant removes another square and always takes the full check. In-check positions and king moves also take the full check. Castling tests the origin, transit and resulting board. This is a conservative application of known geometry. No novelty or speed record is claimed.
 
-**State.** Copy a compact position per child and restore by keeping the parent. This simplifies undo and avoids shared mutation. Perft emits children directly with no heap list per node. The protocol keeps a legal list for SAN disambiguation, compares UCI bytes without formatting every candidate and uses exact repetition keys including side, rights and effective en passant. With h history plies, this consumes O(h) storage and up to O(h²) equality comparisons, bounded at 512 plies. A later match owner can maintain incremental counts and checkpoint on irreversible moves.
+**State.** Copy a compact position per child and restore by keeping the parent. This simplifies undo and avoids shared mutation. Perft emits children directly with no heap list per node. The protocol keeps a legal list for SAN disambiguation, compares UCI bytes without formatting every candidate and uses exact repetition keys including side, rights and effective en passant. With h history plies, this consumes O(h) storage and up to O(h²) equality comparisons, in the original prototype. The current release checkpoints at irreversible moves.
 
 ## Reproduction and results
 

@@ -137,7 +137,8 @@ impl Position {
             half: h.parse().ok()?,
             full: f.parse().ok()?,
         };
-        if p.full == 0
+        if !h.bytes().chain(f.bytes()).all(|d| d.is_ascii_digit())
+            || p.full == 0
             || p.full > 1_000_000_000
             || p.half > 1_000_000_000
             || board.split('/').count() != 8
@@ -176,7 +177,15 @@ impl Position {
             let missing = 8 - p.bb[a].count_ones();
             if (1..5)
                 .map(|k| {
-                    p.bb[a + k]
+                    let pieces = p.bb[a + k];
+                    if k == 2 {
+                        let dark = 0xaa55aa55aa55aa55;
+                        return [dark, !dark]
+                            .into_iter()
+                            .map(|mask| (pieces & mask).count_ones().saturating_sub(1))
+                            .sum::<u32>();
+                    }
+                    pieces
                         .count_ones()
                         .saturating_sub(if k == 4 { 1 } else { 2 })
                 })
@@ -212,7 +221,22 @@ impl Position {
             {
                 return None;
             }
+            // The double push uniquely determines the preceding placement.
+            let mut prior = p;
+            prior.bb[6 * (1 - p.side)] ^= bit(i ^ 8) | bit(if p.side == 0 { i + 8 } else { i - 8 });
+            if prior.check(p.side) {
+                return None;
+            }
             p.ep = Some(i)
+        }
+        let s = p.side;
+        let king = p.bb[6 * s + 5].trailing_zeros() as usize;
+        let enemy = &p.bb[6 * (1 - s)..];
+        let leapers = (MASK[king][6 + s] & enemy[0]) | (MASK[king][4] & enemy[1]);
+        let sliders = (attacks(p.occ(), king, 0) & (enemy[3] | enemy[4]))
+            | (attacks(p.occ(), king, 2) & (enemy[2] | enemy[4]));
+        if leapers.count_ones() > 1 || (sliders | leapers).count_ones() > 2 {
+            return None;
         }
         (!p.check(1 - p.side)).then_some(p)
     }
@@ -607,26 +631,36 @@ impl Position {
         if depth < 5 {
             return self.perft_uncached(depth);
         }
-        let mut table = vec![None; 16384];
+        let mut table = vec![None; 32768];
         self.count_tree(depth, &mut table)
     }
-    fn count_tree(&self, depth: usize, table: &mut [Option<(Position, u64)>]) -> u64 {
+    fn count_tree(&self, depth: usize, table: &mut [Option<([u64; 5], u64)>]) -> u64 {
         if depth == 2 {
             // At a fixed depth in a single tree every node has the same turn.
-            let mut hash = 0u64;
-            for &bits in &self.bb {
-                hash = hash.rotate_left(11) ^ bits;
-            }
-            let slot = &mut table[(hash.wrapping_mul(0x9e3779b97f4a7c15) >> 50) as usize];
+            // Four bit planes encode one of twelve pieces or empty at every square.
+            // Ignore an en passant target when no pawn can ever take it this ply.
+            let b = &self.bb;
+            let key = [
+                self.team(1),
+                b[0] | b[2] | b[4] | b[6] | b[8] | b[10],
+                b[1] | b[2] | b[5] | b[7] | b[8] | b[11],
+                b[3] | b[4] | b[5] | b[9] | b[10] | b[11],
+                self.rights as u64
+                    | self
+                        .ep
+                        .filter(|&to| MASK[to][7 - self.side] & b[6 * self.side] != 0)
+                        .map_or(0, |x| (x as u64) << 4),
+            ];
+            let hash =
+                key[0] ^ key[1].rotate_left(13) ^ key[2].rotate_left(29) ^ key[3].rotate_left(47);
+            let slot = &mut table[(hash.wrapping_mul(0x9e3779b97f4a7c15) >> 49) as usize];
             if let Some((prev, n)) = slot
-                && self.bb == prev.bb
-                && self.rights == prev.rights
-                && self.ep == prev.ep
+                && *prev == key
             {
                 return *n;
             }
             let n = self.perft_uncached(2);
-            *slot = Some((*self, n));
+            *slot = Some((key, n));
             return n;
         }
         let mut n = 0;
@@ -662,7 +696,7 @@ impl Move {
 }
 impl Position {
     pub(crate) fn san(&self, m: Move, legal: &[Move], check: bool, mate: bool) -> String {
-        let mut text = String::new();
+        let mut text = String::with_capacity(8);
         if m.piece == 5 && m.from.abs_diff(m.to) == 2 {
             text.push_str(if m.to > m.from { "O-O" } else { "O-O-O" })
         } else {
@@ -688,7 +722,8 @@ impl Position {
             if capture {
                 text.push('x')
             }
-            text.push_str(&name(m.to));
+            text.push((b'a' + (m.to % 8) as u8) as char);
+            text.push((b'1' + (m.to / 8) as u8) as char);
             if m.promo != 0 {
                 text.push('=');
                 text.push(PIECES[m.promo] as char)

@@ -141,7 +141,13 @@ impl Position {
             if pos.lacks_material(winner) || pos.sealed(&moves, winner) {
                 continue;
             }
-            if quick && moves.len() > 2 && moves.iter().any(|m| m.piece != 5 || pos.capture(*m)) {
+            // Explore all narrow check evasions, including captures, and closed
+            // king walks. In open positions continue only for a single forced reply.
+            if quick
+                && moves.len() > 2
+                && !(pos.in_check() && moves.len() <= 6)
+                && moves.iter().any(|m| m.piece != 5 || pos.capture(*m))
+            {
                 return Unknown;
             }
             let key = pos.key(&moves);
@@ -159,13 +165,24 @@ impl Position {
     }
 
     pub(crate) fn proven_dead(&self, legal: &[Move]) -> bool {
-        if legal.len() > 2 && legal.iter().any(|m| m.piece != 5) {
+        if legal.len() > 2
+            && (legal.len() > 6 || !self.in_check())
+            && legal.iter().any(|m| m.piece != 5)
+        {
             return self.sealed(legal, None);
         }
-        self.explore_mates(None, Some(1024), true) == Reachability::Impossible
+        self.explore_mates(None, Some(4096), true) == Reachability::Impossible
     }
 
+    /// Classify evidence separately from the service policy for unresolved flags.
+    pub fn mating_evidence(&self, black: bool) -> Reachability {
+        let result = self.explore_mates(Some(black), Some(16384), true);
+        if result == Reachability::Unknown && self.legal().len() <= 6 {
+            return self.explore_mates(Some(black), Some(2048), false);
+        }
+        result
+    }
     pub fn cannot_mate(&self, black: bool) -> bool {
-        self.explore_mates(Some(black), Some(4096), true) == Reachability::Impossible
+        self.mating_evidence(black) == Reachability::Impossible
     }
 }

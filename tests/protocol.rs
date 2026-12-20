@@ -1,4 +1,4 @@
-use sanchess_rules_engine::*;
+use senchess_rules_engine::*;
 use serde_json::{Value, json};
 fn run(mut request: Value) -> Value {
     request["protocol"] = json!(1);
@@ -110,7 +110,7 @@ fn undo_snapshots() {
 
 #[test]
 fn rules_only_advance_on_explicit_moves() {
-    use sanchess_rules_engine::evaluate;
+    use senchess_rules_engine::evaluate;
     let (_, start) = evaluate(r#"{"protocol":1}"#);
     let (_, repeated) = evaluate(r#"{"protocol":1}"#);
     assert_eq!(start["version"], 0);
@@ -125,4 +125,49 @@ fn rules_only_advance_on_explicit_moves() {
         let q = serde_json::json!({"protocol":1,(metadata):"external"});
         assert_eq!(evaluate(&q.to_string()).0, 400);
     }
+}
+
+#[test]
+fn full_history_beyond_512_plies() {
+    let fen = "4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1";
+    let mut p = Position::parse(fen).unwrap();
+    let mut seed = 47u64;
+    let mut moves = vec![];
+    let mut seen = std::collections::HashMap::new();
+    for ply in 0..600 {
+        let mut candidates = p.legal();
+        candidates.sort_by_cached_key(|m| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            let u = m.uci();
+            let back_rank =
+                matches!(u.as_bytes()[1], b'1' | b'8') && matches!(u.as_bytes()[3], b'1' | b'8');
+            let double = u.as_bytes()[1].abs_diff(u.as_bytes()[3]) == 2;
+            let key = p
+                .play(&u)
+                .unwrap()
+                .fen()
+                .split_whitespace()
+                .next()
+                .unwrap()
+                .to_owned();
+            (
+                if ply % 90 == 89 {
+                    back_rank
+                } else {
+                    !back_rank
+                },
+                double,
+                *seen.get(&key).unwrap_or(&0u32),
+                seed,
+            )
+        });
+        let u = candidates[0].uci();
+        p = p.play(&u).unwrap();
+        *seen
+            .entry(p.fen().split_whitespace().next().unwrap().to_owned())
+            .or_insert(0u32) += 1;
+        moves.push(u);
+    }
+    let r = run(json!({"fen":fen,"moves":moves}));
+    assert_eq!(r["version"], 600, "{r}");
 }

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 fn response(status: u16, mime: &str, body: String, binary: bool) -> Value {
     json!({"statusCode":status,"isBase64Encoded":binary,"headers":{
  "content-type":mime,"cache-control":if binary{"public,max-age=86400"}else{"no-store"},
- "content-security-policy":"default-src 'self'; connect-src 'self' wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+ "content-security-policy":"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
  "x-content-type-options":"nosniff","referrer-policy":"no-referrer","strict-transport-security":"max-age=31536000"
  },"body":body})
 }
@@ -23,7 +23,7 @@ fn route(e: &Value) -> Value {
         } else {
             raw
         };
-        let (code, result) = sanchess_rules_engine::evaluate(body);
+        let (code, result) = senchess_rules_engine::evaluate(body);
         return response(
             if ws { 200 } else { code },
             "application/json",
@@ -114,6 +114,9 @@ fn route(e: &Value) -> Value {
                     json!({"ok":true,"version":env!("CARGO_PKG_VERSION")}).to_string(),
                     false,
                 );
+            }
+            "/rules-1.wasm" => {
+                file!("rules-1.wasm", "application/wasm")
             }
             "/feedback.js" => {
                 return response(

@@ -10,6 +10,7 @@ try {
   /* The public guide can be used without browser storage. */
 }
 for (const pre of document.querySelectorAll("pre")) {
+  pre.tabIndex = 0;
   const button = document.createElement("button");
   button.textContent = "Copy";
   button.className = "copy";
@@ -34,7 +35,8 @@ for (const pre of document.querySelectorAll("pre")) {
   wrapper.append(button, pre);
 }
 $("run").onclick = async () => {
-  $("run").disabled = true;
+  if ($("run").ariaDisabled === "true") return;
+  $("run").ariaDisabled = "true";
   $("replyTitle").textContent = "Checking h7 → h8…";
   try {
     const response = await fetch("/v1/play", {
@@ -50,7 +52,7 @@ $("run").onclick = async () => {
     $("replyTitle").textContent = "Could not reach the engine. Try again.";
     $("reply").textContent = "No response received.";
   } finally {
-    $("run").disabled = false;
+    $("run").ariaDisabled = "false";
     $("replyTitle").scrollIntoView({ block: "center" });
   }
 };

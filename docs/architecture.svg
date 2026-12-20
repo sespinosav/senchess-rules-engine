@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1344" height="752" viewBox="0 0 1344 752" role="img" aria-labelledby="title desc">
-<title id="title">Sanchess Rules Engine · How a move travels</title>
-<desc id='desc'>A browser previews a move and submits it to API Gateway. Delivery Lambda asks the private Rust referee and Valkey to commit it, then broadcasts the result. SQS schedules clock deadlines. Completed games flow from DynamoDB to S3 and Athena.</desc>
+<title id="title">Senchess Rules Engine · How a move travels</title>
+<desc id='desc'>A browser previews a move and submits it to API Gateway. Delivery Lambda asks the private Rust referee to validate it. DynamoDB commits signed sessions. Valkey stores demo rooms. SQS schedules clock deadlines. Completed games flow from DynamoDB to S3 and Athena.</desc>
 <defs>
   <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#304463" opacity=".56"/></pattern>
   <pattern id="board" width="48" height="48" patternUnits="userSpaceOnUse"><rect width="48" height="48" fill="#627c99"/><path fill="#eddcba" d="M0 0h24v24H0zM24 24h24v24H24z"/></pattern>
@@ -25,7 +25,7 @@
 </defs>
 <rect width="1344" height="752" rx="22" fill="#091326"/>
 <rect width="1344" height="752" rx="22" fill="url(#dots)"/>
-<text class="tag" x="46" y="52">SANCHESS  /  RULES ENGINE  0.4</text>
+<text class="tag" x="46" y="52">SENCHESS  /  RULES ENGINE  1.0</text>
 <text class="head" x="44" y="106">How a move travels</text>
 <text class="note" x="1297" y="52" text-anchor="end">AWS   /   us-east-1</text>
 <path class="in" d="M777 97h40"/><text class="note" x="833" y="103">Submit</text>
@@ -39,7 +39,7 @@
 <g class="icon" stroke="#f1cc81" transform="translate(33 33) scale(.86)"><path d="M-14 -14h28v28h-28zM-14 -5h28M-4 -5v19M5 -5v19M-14 4h28"/></g>
 <text class="tag" style="font-size:13px;fill:#f1cc81" x="61" y="38">PLAYER</text>
 <text class="name" x="18" y="82" style="font-size:22px">Browser</text>
-<text class="small" x="18" y="117">Preview locally</text><text class="small" x="18" y="141">Show clock + RTT</text></g>
+<text class="small" x="18" y="117">WASM preview</text><text class="small" x="18" y="141">Show clock + RTT</text></g>
 <g transform="translate(292 198)"><rect class="box" width="214" height="167" rx="14"/>
 <g class="icon" stroke="#f1cc81" transform="translate(33 33) scale(.86)"><path d="M-16 13v-26h32v26M-7 13V-4H7v17M-19 13h38"/></g>
 <text class="tag" style="font-size:13px;fill:#f1cc81" x="61" y="38">HTTPS / WSS</text>
@@ -62,15 +62,15 @@
 <g class="icon" stroke="#70e2c1" transform="translate(33 33) scale(.86)"><ellipse rx="15" ry="6" cy="-10"/><path d="M-15 -10v20a15 6 0 0 0 30 0v-20M-15 0a15 6 0 0 0 30 0"/></g>
 <text class="tag" style="font-size:13px;fill:#70e2c1" x="61" y="38">ELASTICACHE</text>
 <text class="name" x="18" y="82" style="font-size:22px">Valkey</text>
-<text class="small" x="18" y="117">Room + deadline</text><text class="small" x="18" y="141">Atomic Lua writes</text></g>
+<text class="small" x="18" y="117">Demo + limits</text><text class="small" x="18" y="141">Server time</text></g>
 <path class="in" d="M1042 259H1087"/><path class="out" d="M1091 302H1046"/>
 <path class="support" d="M395 365V441H160V476"/>
 <path class="ws" d="M617 370V442H451V472"/>
-<path class="in" d="M719 365V441H782V472"/>
+<path class="in" d="M719 365V437H758V472"/><path class="in" d="M950 365V411H904V472"/>
 <path class="in" d="M931 560H995"/>
 <text class="small" x="45" y="431">GET assets</text>
 <text class="small" x="455" y="431">Deadlines</text>
-<text class="small" x="795" y="447">On finish or close</text>
+<text class="small" x="920" y="449">Signed writes</text>
 <g transform="translate(44 477)"><rect class="box" width="227" height="167" rx="14"/>
 <g class="icon" stroke="#90baff" transform="translate(33 33) scale(.86)"><path d="M-13 -16H5l8 8v24h-26ZM5 -16v8h8M-6 -2H6M-6 5h12"/></g>
 <text class="tag" style="font-size:13px;fill:#90baff" x="61" y="38">WEB</text>
@@ -83,12 +83,12 @@
 <text class="small" x="18" y="117">Flag expired clocks</text><text class="small" x="18" y="141">Retry pending archives</text></g>
 <g transform="translate(635 477)"><rect class="box" width="296" height="167" rx="14"/>
 <g class="icon" stroke="#c1afff" transform="translate(33 33) scale(.86)"><path d="M-15 -14h30v8h-30ZM-15 -3h30v8h-30ZM-15 8h30v8h-30Z"/></g>
-<text class="tag" style="font-size:13px;fill:#c1afff" x="61" y="38">ARCHIVE</text>
+<text class="tag" style="font-size:13px;fill:#c1afff" x="61" y="38">STORAGE</text>
 <text class="name" x="18" y="82" style="font-size:22px">DynamoDB</text>
-<text class="small" x="18" y="117">Games + actor history</text><text class="small" x="18" y="141">Conditional writes</text></g>
+<text class="small" x="18" y="117">Signed sessions</text><text class="small" x="18" y="141">Demo archives</text></g>
 <g transform="translate(1000 477)"><rect class="box" width="292" height="167" rx="14"/>
 <g class="icon" stroke="#c1afff" transform="translate(33 33) scale(.86)"><path d="M-14 15v-12h6v12zM-3 15v-22h6v22zM8 15v-30h6v30z"/></g>
 <text class="tag" style="font-size:13px;fill:#c1afff" x="61" y="38">ANALYTICS</text>
 <text class="name" x="18" y="82" style="font-size:22px">S3 + Athena</text>
-<text class="small" x="18" y="117">Stream → Lambda → Parquet</text><text class="small" x="18" y="141">Query by date and mode</text></g>
-<path d="M44 682H1292" stroke="#394f70"/><text class="note" x="44" y="719">Clients choose each move. Rust checks the rules. Valkey supplies the time and prevents duplicate moves.</text></svg>
+<text class="small" x="18" y="117">Demo stream → Parquet</text><text class="small" x="18" y="141">Query by date and mode</text></g>
+<path d="M44 682H1292" stroke="#394f70"/><text class="note" x="44" y="719">The caller supplies the move. Rust checks legality. DynamoDB commits signed games. Valkey commits demo rooms.</text></svg>

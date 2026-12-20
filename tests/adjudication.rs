@@ -1,4 +1,4 @@
-use sanchess_rules_engine::evaluate;
+use senchess_rules_engine::evaluate;
 use serde_json::{Value, json};
 
 fn state(mut q: Value) -> Value {
@@ -62,7 +62,7 @@ fn keep_real_escape_and_possible_helpmate() {
 
 #[test]
 fn exact_solver_distinguishes_cutoff_from_proof() {
-    use sanchess_rules_engine::{Position, Reachability::*};
+    use senchess_rules_engine::{Position, Reachability::*};
     let forced = Position::parse("8/8/8/8/8/1k6/8/Kr6 w - - 0 1").unwrap();
     assert_eq!(forced.mate_reachability(None, Some(0)), Unknown);
     assert_eq!(forced.mate_reachability(None, None), Impossible);
@@ -107,4 +107,58 @@ fn an_extra_blocker_can_enable_a_cooperative_mate() {
     assert_eq!(r["status"], "playing");
     let witness = state(json!({"fen":"8/1p3k2/pPp3p1/P1Pp1pPp/3P1P1P/6BK/7B/5b2 w - - 0 1"}));
     assert_eq!(witness["status"], "checkmate");
+}
+
+#[test]
+fn impossible_material_checks_and_ep_predecessor() {
+    for fen in [
+        "4k3/8/8/8/8/4B3/PPPPPPPP/2B1K3 w - - 0 1",
+        "4k3/8/8/8/1b6/8/2n3n1/4K3 w - - 0 1",
+        "k7/8/8/3p4/8/8/8/r3K3 w - d6 0 4",
+        "k7/8/8/8/8/8/8/4K3 w - - +1 2",
+    ] {
+        assert_eq!(state(json!({"fen":fen}))["code"], "INVALID_FEN", "{fen}");
+    }
+}
+
+#[test]
+fn checkpoint_matches_replay_after_every_ply() {
+    use senchess_rules_engine::resume;
+    let mut fen = senchess_rules_engine::START.to_string();
+    let mut prior = vec![];
+    let mut moves = vec![];
+    for u in [
+        "e2e4", "a7a6", "e4e5", "d7d5", "e5d6", "c7d6", "g1f3", "g8f6", "f3g1", "f6g8", "g1f3",
+        "g8f6", "f3g1", "f6g8",
+    ] {
+        moves.push(u);
+        let full = state(json!({"moves":moves}));
+        let (_, mut step) = resume(&fen, &prior, u);
+        for field in [
+            "fen",
+            "status",
+            "legal",
+            "claimable",
+            "claim_moves",
+            "position_hash",
+            "in_check",
+        ] {
+            assert_eq!(full[field], step[field], "{u} {field}");
+        }
+        assert_eq!(full["san"][moves.len() - 1], step["san"][0]);
+        prior = serde_json::from_value(step["prior"].take()).unwrap();
+        fen = step["fen"].as_str().unwrap().to_owned();
+    }
+}
+
+#[test]
+fn every_escape_stalemates_the_attacker() {
+    let fen = "8/8/R7/3k4/1P3Qp1/6Pp/6KP/8 w - - 0 39";
+    let p = senchess_rules_engine::Position::parse(fen).unwrap();
+    assert_eq!(p.legal().len(), 4);
+    for m in p.legal() {
+        let next = p.play(&m.uci()).unwrap();
+        assert!(next.legal().is_empty() && !next.in_check());
+    }
+    assert_eq!(state(json!({"fen":fen}))["status"], "deadPosition");
 }

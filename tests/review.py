@@ -59,6 +59,7 @@ with sync_playwright() as pl:
         p.click('[data-clock="180"]')
         p.check("#different")
         visible("#confirm")
+        expect(p.locator("#switchNote")).to_be_visible()
         capture("setup")
         assert p.eval_on_selector("#reset", "e=>e.scrollHeight<=e.clientHeight+1")
         p.select_option("#mode", "free_play")

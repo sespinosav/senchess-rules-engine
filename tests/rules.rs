@@ -1,4 +1,4 @@
-use sanchess_rules_engine::*;
+use senchess_rules_engine::*;
 #[test]
 fn start() {
     let p = Position::parse(START).unwrap();
@@ -63,7 +63,7 @@ fn flags_consider_the_non_flagging_sides_material() {
         ("7k/8/8/8/8/8/4R3/4K1b1 w - - 0 1", true, false),
         ("7k/8/8/8/8/8/8/4KNN1 w - - 0 1", true, false),
     ] {
-        let p = sanchess_rules_engine::Position::parse(fen).unwrap();
+        let p = senchess_rules_engine::Position::parse(fen).unwrap();
         assert_eq!(
             (p.has_mating_material(false), p.has_mating_material(true)),
             (white, black),

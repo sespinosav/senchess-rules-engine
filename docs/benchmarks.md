@@ -1,20 +1,72 @@
-# Sanchess Rules Engine · generator benchmarks
+# Senchess Rules Engine · generator benchmarks
 
-## 0.5 same-machine run
+## Seven positions
 
-[Raw CSV](perft-0.5.csv) · [README summary](../README.md#how-fast-is-the-generator)
+[Leaderboard](diagrams/leaderboard.svg) · [Individual charts](diagrams/fixtures.svg) · [Raw measurements](perft-1.0.csv) · [Runner and FENs](../tools/perft/compare.py)
 
-Median millions of legal leaves per second, 20 December 2026.
+20 December 2026. One Apple A18 Pro host, native ARM64, one active worker. Nine timed rounds after one warm-up, shuffled engine order with seed 478. Each process stayed open. Pipe round trips include parsing and output. The runner rejects an incorrect reference leaf count before recording a sample. All 441 timed counts matched. No answers survive across requests.
 
-| Implementation | Start D5 | Kiwipete D4 | Endgame D6 | Promotion D5 |
-|---|---:|---:|---:|---:|
-| Sanchess Rules Engine 0.5 | 967.4 | 1519.8 | 1280.4 | 1309.7 |
-| Sanchess 0.5 without subtree cache | 953.1 | 1570.3 | 819.4 | 1355.6 |
-| Sanchess 0.4 | 516.0 | 839.8 | 540.2 | 758.1 |
-| GigaChess | 910.8 | 1406.2 | 865.1 | 1185.4 |
-| Stockfish | 261.4 | 325.0 | 214.1 | 272.2 |
-| Disservin | 340.2 | 402.8 | 330.5 | 375.8 |
-| Ethereal | 39.9 | 39.8 | 42.2 | 38.0 |
+The main ranking uses the geometric mean of seven medians, giving each case equal weight. Throughput is in millions of legal leaves per second. The last two columns are internal controls and stay outside the five-engine ranking. GigaChess was the fastest external implementation in each test.
+
+| Case | **Senchess 1.0** | GigaChess | Lead | Senchess 0.5 | 1.0 without cache |
+|---|---:|---:|---:|---:|---:|
+| Opening · D5 | **1,207.9** | 857.2 | +40.9% | 923.9 | 826.7 |
+| Kiwipete · D4 | **1,510.4** | 1,315.2 | +14.8% | 1,402.9 | 1,399.9 |
+| Endgame · D6 | **1,388.7** | 781.5 | +77.7% | 1,174.8 | 779.8 |
+| Promotion · D5 | **1,205.8** | 1,059.2 | +13.8% | 1,175.2 | 1,180.7 |
+| Tactics · D4 | **1,197.9** | 1,090.6 | +9.8% | 1,181.0 | 1,186.1 |
+| Middlegame · D4 | **1,538.8** | 1,362.4 | +12.9% | 1,476.2 | 1,636.8 |
+| Opening · D6 | **1,492.3** | 829.3 | +80.0% | 958.3 | 858.4 |
+
+The opening and deeper opening use the same FEN. For D4 the default and uncached algorithms are identical. Differences between those binaries on D4, including the higher uncached middlegame number, illustrate process and code-layout variability. These results support a lead in this run only. Caching helps some trees, and the competing implementations use different optimizations. Compare the uncached control when studying move generation alone.
+
+## Local capacity
+
+![Native session latency](diagrams/capacity.svg)
+
+[Raw data](capacity.csv) · [Workload](../examples/capacity.rs) · [macOS RSS collector](../tools/capacity.py)
+
+| Resident games | Moves | Moves/s | p50 µs | p95 µs | p99 µs | Peak RSS MiB |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 10,000 | 274,412 | 12.04 | 19.42 | 23.04 | 4.12 |
+| 10,000 | 100,000 | 375,472 | 8.17 | 15.88 | 18.21 | 13.34 |
+| 100,000 | 1,000,000 | 384,824 | 8.38 | 14.54 | 16.75 | 101.16 |
+
+Four local workers each process one move at a time over their share of live FEN and repetition checkpoints. Each board receives the same ten supplied opening plies. The timer includes JSON conversion and the updated checkpoint. Total RSS includes the process, stored boards and timing vectors. This is a single run per size. It excludes Lambda, Python, the full stored history, transport and signature work. A resident board is different from an in-flight request. The AWS stages remain rate limited and no 100,000-client production test was run.
+
+Run `cargo build --release --example capacity` then `python3 tools/capacity.py` on macOS.
+
+## Production latency
+
+[30 browser observations](browser-1.0.csv) · [Browser runner](../tests/latency.py) · [Network runner](../tests/network.py)
+
+| Boundary | p50 | p95 |
+|---|---:|---:|
+| Last submitted move, warm HTTPS | 1.268 µs | 1.535 µs |
+| Stateless rules including replay | 36.057 µs | 47.294 µs |
+| Stateless HTTPS round trip | 106.391 ms | 115.206 ms |
+| Stateless WebSocket round trip | 112.972 ms | 122.359 ms |
+| First browser preview frame | 11.05 ms | 31.2 ms |
+| Board HTTP confirmation | 142 ms | 159 ms |
+| First confirmed board frame | 147.55 ms | 169.1 ms |
+
+The network probe ran 30 warm calls per transport after one excluded observation. The first HTTPS call took 358 ms. The stateful board used three Chromium contexts and ten plies each. requestAnimationFrame measures a callback before paint. The earlier 0.5 preview and HTTP medians were 5.4 and 140 ms. The 1.0 sample misses the sub-5 ms preview, sub-1 µs submitted move and sub-80 ms confirmation goals. No reduction in end-to-end latency is established. A regional comparison with identical clients and request traces is still needed.
+
+## Independent correctness checks
+
+The [streaming oracle](../tools/perft/corpus.cpp) produced 2,000,000 sampled positions with seed 478. The [Rust checker](../examples/corpus.rs) compared sorted legal UCI sets and D1 counts, including repeat visits. Another test checked 9,198 positions against python-chess. The first 1,000 games from the [January 2013 Lichess standard archive](https://database.lichess.org/) supplied 61,168 accepted plies. Game 131 continued one ply after a dead position. Every legal escape forces immediate stalemate. The checker validates all alternatives and the recorded final FEN. [Regression test](../tests/adjudication.rs). Player metadata stays outside the repository.
+
+```sh
+cargo build --release --example corpus
+clang++ -O3 -std=c++17 -I"$BENCH/dis/include" tools/perft/corpus.cpp -o "$BENCH/corpus"
+"$BENCH/corpus" | target/release/examples/corpus
+python tests/historical.py < games.pgn | target/release/examples/corpus
+python3 tools/perft/report.py docs/perft-1.0.csv
+```
+
+## 0.5 historical measurements
+
+[Raw CSV](perft-0.5.csv). The 0.5 release evaluated four cases. The current chart ranks the newer seven-case run separately.
 
 The same four pinned native competitor executables as 0.4 ran alongside a fresh native build of tag v0.4.0, current code and a second driver calling perft_uncached. Nine shuffled rounds plus warm-up, seed 478, persistent one-worker processes, same fixtures and pipe timing as below. All 252 measured counts passed. No answers carry over between requests. No parallelism, cross-run memoization, FEN-specific logic or search. The 0.4 and 0.5 comparisons took place at different loads. Use this run's 516.0 opening baseline when comparing versions.
 
@@ -36,7 +88,7 @@ On 30 warm stateless knight submissions the deployment measured 1.916 µs median
 
 [Raw observations](perft-0.4.csv) · [Current results](../README.md#how-fast-is-the-generator)
 
-The 0.4 driver was compiled from tools/perft/sanchess.rs for the native CPU and compared with the same pinned competitor executables as the prior final run. The harness shuffled process order with seed 478 and checked all 216 measured leaf counts. The previous release tables below give historical context. Clock settlement, game outcomes, claim lists and the HTTP adapter are not executed by perft. Scheduling changes between runs make within-run comparisons more useful than absolute differences across releases.
+The 0.4 driver was compiled from tools/perft/senchess.rs for the native CPU and compared with the same pinned competitor executables as the prior final run. The harness shuffled process order with seed 478 and checked all 216 measured leaf counts. The previous release tables below give historical context. Clock settlement, game outcomes, claim lists and the HTTP adapter are not executed by perft. Scheduling changes between runs make within-run comparisons more useful than absolute differences across releases.
 
 ## 0.2 historical performance report
 
@@ -120,7 +172,7 @@ Use a separate directory outside the rules repository. Clone these projects into
 | dis | [Disservin 513c5e8](https://github.com/Disservin/chess-library/tree/513c5e872fa3738501bbcfef10b84ee2f35de5ff) |
 | giga | [GigaChess b312bb8](https://github.com/itshak/gigachess-rs/tree/b312bb8085ddbd59c9a16fe5e498609667ae028c) |
 
-From the project root with the v0.1.0 and v0.4.0 tags available, set BENCH to the absolute directory containing those checkouts. The [build script](../tools/perft/build.sh) targets Apple ARM64.
+From the project root with the v0.1.0 and v0.5.0 tags available, set BENCH to the absolute directory containing those checkouts. The [build script](../tools/perft/build.sh) targets Apple ARM64.
 
 ```sh
 ROOT=$PWD

@@ -2,7 +2,7 @@
 
 import boto3, json, os, base64, math, hashlib
 import proof
-from boto3.dynamodb.types import TypeSerializer, TypeDeserializer
+from boto3.dynamodb.types import TypeSerializer
 from botocore.exceptions import ClientError
 from engine import rust
 
@@ -40,18 +40,6 @@ def archive(g):
             )
         }
 
-    if "owner_id" in g:
-        archive_id = g["owner_id"] + "#" + pk
-        try:
-            ddb.put_item(
-                TableName=table,
-                Item=item(dict(pk=archive_id, kind="owned", game=g)),
-                ConditionExpression="attribute_not_exists(pk)",
-            )
-        except ddb.exceptions.ConditionalCheckFailedException:
-            pass
-        invoke({"ack": pk})
-        return
     writes = [put(dict(pk=pk, kind="game", game=g))]
     actors = set()
     for s, p in g["players"].items():
@@ -94,26 +82,21 @@ def frame(body):
             "game": {**body["game"], "move_telemetry": []},
             "telemetry_omitted": True,
         }
+    if len(wire(body)) > 31000 and "game" in body:
+        b = body["game"]["board"]
+        body["game"]["board"] = {
+            **b,
+            **{
+                field: b[field][-128:]
+                for field in ("moves_uci", "moves_san", "position_hashes")
+            },
+        }
+        body["history_offset"] = b["ply"] - 128
     return wire(body)
 
 
 def deliver(event):
     p = invoke(event)
-    if "lookup" in p:
-        owner, gid, kind, now = p["lookup"]
-        row = ddb.get_item(
-            TableName=table, Key=item(dict(pk=owner + "#" + gid)), ConsistentRead=True
-        ).get("Item")
-        if not row or row.get("kind", {}).get("S") != "owned":
-            return {"code": "UNAUTHORIZED_OWNER"}
-        if kind != "sync.request":
-            return {"code": "GAME_ALREADY_FINISHED"}
-        g = json.loads(
-            json.dumps(TypeDeserializer().deserialize(row["game"]), default=int)
-        )
-        if g["owner_id"] != owner or not g["finalized"] or g["game_id"] != gid:
-            return {"code": "UNAUTHORIZED_OWNER"}
-        return dict(type="sync.state", game=g, server_time=now)
     body = p.get("body", {})
     if p.get("archive"):
         archive(p["archive"])
@@ -252,6 +235,7 @@ def handler(e, ctx):
             "UNAUTHORIZED_OWNER": 403,
             "RATE_LIMITED": 429,
             "REPLAY": 409,
+            "IDEMPOTENCY_CONFLICT": 409,
             "STALE_PLY": 409,
             "STALE_REVISION": 409,
             "GAME_ALREADY_FINISHED": 409,

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-use sanchess_rules_engine::{
+use senchess_rules_engine::{
     Position,
     clock::{Clock, Control},
     evaluate,
@@ -15,9 +15,31 @@ fn process(v: Value) -> Option<Value> {
         Some("verify") => return proof::verify(&v),
         _ => {}
     }
+    if let Some(fen) = v.get("checkpoint") {
+        let fen = fen.as_str()?;
+        let uci = v["uci"].as_str();
+        let result = if v["prior"].is_array() {
+            senchess_rules_engine::resume(
+                fen,
+                &serde_json::from_value::<Vec<String>>(v["prior"].clone()).ok()?,
+                uci?,
+            )
+        } else {
+            senchess_rules_engine::restore(
+                fen,
+                &serde_json::from_value::<Vec<String>>(v["moves"].clone()).ok()?,
+                uci,
+            )
+        };
+        return Some(json!(result));
+    }
     if let Some(color) = v.get("mating_side") {
         let pos = Position::parse(v["fen"].as_str()?)?;
-        return Some(json!(!pos.cannot_mate(color.as_str()? == "b")));
+        return Some(json!(match pos.mating_evidence(color.as_str()? == "b") {
+            senchess_rules_engine::Reachability::Possible => "possible",
+            senchess_rules_engine::Reachability::Impossible => "impossible",
+            senchess_rules_engine::Reachability::Unknown => "unknown",
+        }));
     }
     if v.get("time_control").is_none() {
         let (status, body) = evaluate(&v.to_string());

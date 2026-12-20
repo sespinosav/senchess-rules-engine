@@ -63,7 +63,8 @@ def authorize(event):
         if limit(keys=["create:" + event["source"]], args=[1, 12]) != "OK":
             return error("RATE_LIMITED")
     if not board:
-        return owned.dispatch(owner, q, read, store)
+        now, _ = read(keys=["clock"])
+        return owned.dispatch(owner, q, now)
     return sandbox(q, event.get("cid", ""), False, owner)
 
 
@@ -99,7 +100,7 @@ def handler(event, context):
     cid = event.get("cid", "")
     internal = event.get("internal") == "timer" and kind == "tick"
     if internal and q["game_id"].startswith("og_"):
-        return owned.retry(q["game_id"], read)
+        return {}
     if kind != "disconnect" and not internal:
         return error("UNAUTHORIZED_OWNER")
     return sandbox(q, cid, internal, os.environ["BOARD_OWNER"])

@@ -1,4 +1,4 @@
-# Sanchess Rules Engine · quickstart
+# Senchess Rules Engine · quickstart
 
 [Open the board](https://engine.senchess.io) · [Examples with real responses](examples.json) · [Field dictionary](contract.md) · [Schema](protocol.schema.json)
 

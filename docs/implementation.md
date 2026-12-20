@@ -1,4 +1,4 @@
-# Sanchess Rules Engine · implementation and release plan
+# Senchess Rules Engine · implementation and release plan
 
 [Rules API](contract.md) · [State machine](architecture.md) · [UI specification](../DESIGN.md) · [Board walkthrough](quickstart.md)
 
@@ -30,12 +30,12 @@ The [signed owner service](ownership.md) uses the local release binary to derive
 Use a separate AWS account for each environment. Set DEPLOY_ACCOUNT to the expected account ID. The Lambda packaging scripts require boto3 and Python 3.12. Keep BUILD outside the checkout. For the original HTTP and WebSocket API bootstrap use infra/deploy.py after running the following.
 
 ```sh
-rustup target add aarch64-unknown-linux-musl
+rustup target add wasm32-unknown-unknown aarch64-unknown-linux-musl
 cargo build --locked --release --bin referee
 sh infra/build.sh
 ```
 
-On a new deployment provision infra/rooms.yaml as senchess-rooms in us-east-1. Set HTTP_API and WS_API to the bootstrap IDs. Update the test board socket host and its connect-src allowlist for this environment. The optional domain templates infra/domain.yaml and infra/apex.yaml take the HTTP Api and Route 53 Zone. Domain registration is separate. Preserve ACM validation records.
+On a new deployment provision infra/rooms.yaml as senchess-rooms in us-east-1. Run `python infra/sessions.py` once after the rooms stack is ready to add the signed session table and its private gateway endpoint. Set HTTP_API and WS_API to the bootstrap IDs. Update the test board socket host and its connect-src allowlist for this environment. The optional domain templates infra/domain.yaml and infra/apex.yaml take the HTTP Api and Route 53 Zone. Domain registration is separate. Preserve ACM validation records.
 
 Build the two Python dependencies in a fresh BUILD directory. Only the analytics adapter needs PyArrow.
 
@@ -55,7 +55,7 @@ The timer function retains its original AWS name senchess-cpu. Its package conta
 
 - The [perft comparison](benchmarks.md) measures move generation on one machine. It does not measure network time. In a separate 30-move 0.3 Chromium sample the median first visible frame was 8 ms, HTTP round trip 124 ms, confirmed frame 139 ms. The respective p95 values were 35, 148 and 160 ms. These are samples from one client. Preview can hide transport delay but cannot eliminate it.
 - Entry checks reject structurally invalid or terminal starts. See the [FIDE coverage matrix](adjudication.md) for bounded dead-position analysis, intended claims and limitations of a supplied FEN.
-- Protocol 1 allows 8 KiB. Signed protocol 2 allows 12 KiB. The replay limit is 512 plies. A room replays its prefix. Profile longer games before replacing this with incremental state. WebSocket telemetry can be omitted for large snapshots. Use HTTP for full recovery.
-- The session layer uses a single primary shard, asynchronous replication and no eviction. A failover can lose a recent write. Active games are not durable event logs. The minute sweep scans at most 32 due games and 32 pending archives per run. Late notifications do not extend a clock. Monitor memory, queue age, archive lag and error rates before increasing traffic. Closed games remain in hot storage for 24 hours after acknowledgement. Unclosed untimed sessions expire after 24 hours of inactivity.
+- Protocol 1 allows 8 KiB and signed protocol 2 allows 12 KiB. Session writes update a checkpoint and carry a single UCI move. Undo reconstructs its checkpoint on demand. Signed sessions use DynamoDB with conditional writes and point-in-time recovery. See [capacity and deployment checks](release-1.0.md).
+- The demo session layer uses a single primary shard, asynchronous replication and no eviction. A failover can lose a recent write. Active games are not durable event logs. The minute sweep scans at most 32 due games and 32 pending archives per run. Late notifications do not extend a clock. Monitor memory, queue age, archive lag and error rates before increasing traffic. Closed games remain in hot storage for 24 hours after acknowledgement. Unclosed untimed sessions expire after 24 hours of inactivity.
 - At the observed regional node price of USD 0.0128 per hour per node, two nodes over 730 hours are about USD 18.69. Requests, compute, data, DNS and storage are additional. The USD 50 monthly target is not a hard cap. Check actual charges before expanding capacity.
 - This is a practice deployment. Refresh in the same tab uses session credentials. There is no public account recovery or ranking system. Physical devices, assistive technology, sustained load and regional disaster recovery remain unverified.

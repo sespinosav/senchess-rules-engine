@@ -1,8 +1,8 @@
 # Standard chess adjudication
 
-The [FIDE Laws of Chess](https://handbook.fide.com/chapter/E012023) define when play ends. The API separates automatic outcomes, claims by the side to move and decisions that need evidence outside a digital position.
+The [FIDE Laws of Chess](https://handbook.fide.com/chapter/e012023) define when play ends. The API separates automatic outcomes, claims by the side to move and decisions that need evidence outside a digital position.
 
-| Article | Behavior in 0.5 | Evidence and boundary |
+| Article | Behavior in 1.0 | Evidence and boundary |
 |---|---|---|
 | 1–3 | Standard board, legal moves, checks, king safety, castling, promotion and en passant | [Perft](../tests/rules.rs) and [reference comparison](../tests/differential.py). FEN checks structure and local legality. Arbitrary history before a supplied FEN is unavailable. |
 | 4 | Only submitted UCI moves are binding. Selecting a piece in the UI is a preview. | Physical touch, adjustment and release require observation. A digital click is not evidence of a physical touch. |
@@ -40,6 +40,10 @@ Try these positions with the stateless endpoint. The first pair differs by one b
 | `8/8/8/8/8/1k6/8/Kr6 w - - 0 1` | White's only legal reply would leave two kings. The current position is already dead. |
 | `7k/8/8/8/8/8/8/4KNN1 w - - 0 1` | Two knights can deliver a cooperative mate. Play continues. |
 
-The synchronous service uses quick proofs and a maximum of 1,024 visited positions for joint analysis and 4,096 for single-side analysis. It exits early on open branching positions. Unresolved boards keep playing. An unresolved flag or resignation is treated as a possible win for the other side. A rare dead position can therefore be missed. The Rust library also exposes `Position::mate_reachability(winner, limit)` for deeper offline checks. Pass None as winner for either side, Some(false) for White or Some(true) for Black. It returns Possible, Impossible or Unknown. A finite budget can return Unknown. An unbounded search can exhaust time or memory. The public API does not offer unbounded requests.
+The synchronous service uses quick proofs and a maximum of 4,096 visited positions for joint analysis and 16,384 for single-side analysis. Narrow checks with up to six evasions get extended analysis. An unresolved single-side query with at most six legal moves receives a second, unrestricted branching pass with a 2,048-state budget. It exits early on open branching positions. Unresolved boards keep playing. An unresolved flag or resignation is treated as a possible win for the other side. A rare dead position can therefore be missed. The Rust library also exposes `Position::mate_reachability(winner, limit)` for deeper offline checks. Pass None as winner for either side, Some(false) for White or Some(true) for Black. It returns Possible, Impossible or Unknown. A finite budget can return Unknown. An unbounded search can exhaust time or memory. The public API does not offer unbounded requests.
 
-The service accepts at most 512 plies and 8 KiB per request. These operational bounds, incomplete retrograde legality and human-only adjudication prevent a claim of universal FIDE coverage.
+The signed game and demo accept one move per write. Repetition checkpoints contain only earlier positions in the current reversible segment. The 75-move rule bounds that segment. A 600-ply regression covers play beyond the old prefix limit. The stateless calculator still accepts at most 8 KiB per request. FEN checks include the minimum promotions needed for same-color bishops, impossible simultaneous checks and the preceding placement implied by en passant.
+
+On resignation or flag fall, read `game.mate_evidence`. Values are `possible` for a witnessed mate, `impossible` for a proof of impossibility, or `unknown` for a cutoff. An unknown verdict is provisional. Consumers that require proof should hold the game in REVIEW and investigate before finalization. A stored game does not resolve human disputes automatically.
+
+ These operational bounds, incomplete retrograde legality and human-only adjudication prevent a claim of universal FIDE coverage.

@@ -1,4 +1,4 @@
-# Sanchess Rules Engine · Test board · 0.1
+# Senchess Rules Engine · Test board · 0.1
 
 Play both sides and inspect the legal replies and processing time of any move. A board must be playable before the player reads a description.
 

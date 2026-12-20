@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Rules API · Sanchess</title>
+    <title>Rules API · Senchess</title>
     <link rel="icon" href="/mark.png" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/doc.css" />
@@ -12,7 +12,7 @@
   <body class="guide">
     <header>
       <div class="wrap">
-        <img src="/mark.png" alt="" /><strong>Sanchess</strong
+        <img src="/mark.png" alt="" /><strong>Senchess</strong
         ><span class="line"></span>Rules Engine<a id="back" href="/"
           >← Back to board</a
         >
@@ -184,7 +184,7 @@ payload = json.dumps({
     "issued_at": time.time_ns() // 1_000_000,
     "nonce": secrets.token_hex(16)
 }, separators=(",", ":"))
-message = b"sanchess.rules.owner.v2\n" + payload.encode()
+message = b"senchess.rules.owner.v2\n" + payload.encode()
 signature = ml_dsa_44.sign(secret, message)</pre
           >
           <p>
@@ -204,7 +204,9 @@ signature = ml_dsa_44.sign(secret, message)</pre
             Use HTTPS with <code>Content-Type: application/json</code> or send
             the same envelope as a WebSocket text frame. Sign each WebSocket
             request separately. Owner responses go only to the requesting
-            connection.
+            connection. Large frames can omit telemetry and limit history to the
+            last 128 plies. When you see <code>history_offset</code>, use HTTPS
+            sync for the full game.
           </p>
           <pre>wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live</pre>
         </section>
@@ -221,6 +223,19 @@ from owner import ml_dsa_44, send
 keys = ml_dsa_44.generate_keypair()
 game = send({"type": "game.create"}, keys)
 print(game["game_id"], game["revision"])</pre
+          >
+          <h3>Retry creation safely</h3>
+          <p>
+            Choose one <code>idempotency_key</code> per game. Use 16–96 letters,
+            digits, underscores or hyphens. Save it before sending. To retry,
+            sign the same request with a new nonce and timestamp. A changed
+            request returns <code>IDEMPOTENCY_CONFLICT</code>.
+          </p>
+          <pre>
+import secrets
+request = {"type": "game.create",
+           "idempotency_key": secrets.token_hex(16)}
+game = send(request, keys)</pre
           >
           <h3>Start from a position</h3>
           <p>
@@ -244,6 +259,8 @@ game = send({
   "game": {
     "game_id": "og_…",
     "revision": 0,
+    "created_at": 1797793200000,
+    "updated_at": 1797793200000,
     "status": "IN_PROGRESS",
     "finalized": false,
     "clock": null
@@ -253,6 +270,13 @@ game = send({
         </section>
         <section id="moves">
           <h2>Moves &amp; results</h2>
+          <p>
+            <code>created_at</code> is fixed at creation.
+            <code>updated_at</code> records the latest write. Both use Unix
+            milliseconds. A read leaves them unchanged unless it settles an
+            expired clock. Use <code>revision</code> for concurrency, even if
+            timestamps match.
+          </p>
           <p>
             Continue the custom game above. Submit only moves listed in
             <code>game["board"]["legal_moves"]</code>. Every mutation takes the
@@ -305,6 +329,32 @@ game = send({"type": "sync.request",
             days from the last write or later for long clocks. Export anything
             you need to keep.
           </p>
+          <h3>Record a decision</h3>
+          <p>
+            Call one of these commands at the current revision. Both colors must
+            have moved to agree a draw. The owner can record either side’s
+            resignation. Cancel ends play without a winner. Each decision enters
+            <code>REVIEW</code>.
+          </p>
+          <pre>
+game = update(game, "game.resign", side="black")
+# Other choices on an active game
+# game = update(game, "draw.agree")
+# game = update(game, "game.cancel")</pre
+          >
+          <h3>Rotate the signing key</h3>
+          <p>
+            Save the replacement key securely first. The old key authorizes the
+            change and the new key proves possession. A successful rotation
+            increments the revision. Use the replacement for all later requests.
+            Finalized games keep their original lock.
+          </p>
+          <pre>
+from owner import rotate
+replacement = ml_dsa_44.generate_keypair()
+game = send(rotate(game, replacement), keys)
+keys = replacement</pre
+          >
           <h3>Claim a draw</h3>
           <p>
             Read <code>board.claimable</code> for current claims and

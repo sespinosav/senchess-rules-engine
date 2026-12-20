@@ -1,4 +1,4 @@
-# Sanchess Rules Engine API · protocols 1 and 2
+# Senchess Rules Engine API · protocols 1 and 2
 
 **Building an integration?** Start with the [signed owner protocol](ownership.md) and [interactive examples](https://engine.senchess.io/doc). Use protocol 2 for all private consumer games. The rest of this page documents protocol 1 calculations and the website guest adapter.
 
@@ -190,4 +190,4 @@ The machine-readable schema defines all keys, nullability and enumerations. Game
 | UNAUTHORIZED_ACTOR | 403 | Check credentials. No protected snapshot is disclosed. |
 | BAD_REQUEST, LIMIT, UNAVAILABLE | 400, 413 or 422, 503 | Validate types and size. Reconcile with sync.request after ambiguous failures. |
 
-Room errors contain code, game_id, sync_fen, ply, in_check, checked_king_square, clock and server_time. Unknown or unauthorized games return null details. Transport and stateless errors have code and optionally the first invalid one-based ply. WebSocket application errors are JSON frames. Payloads are limited to 8192 bytes and 512 plies. Reconnect using sync.request. A lost creation response is not an idempotent retry.
+Room errors contain code, game_id, sync_fen, ply, in_check, checked_king_square, clock and server_time. Unknown or unauthorized games return null details. Transport and stateless errors have code and optionally the first invalid one-based ply. WebSocket application errors are JSON frames. Protocol 1 payloads are limited to 8192 bytes per call. Send one move per room update. Reconnect using sync.request. The demo creates a fresh game each time. The [signed API](ownership.md) accepts an idempotency key and up to 12288 bytes per envelope. Large socket replies can omit telemetry and earlier moves. Use HTTPS sync to recover full history.

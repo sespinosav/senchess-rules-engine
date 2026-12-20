@@ -11,8 +11,8 @@ from functools import lru_cache
 from engine import rust
 
 PARAMETER = "/senchess/board/ml-dsa-44"
-OWNER = "sanchess.rules.owner.v2\n"
-BOARD = "sanchess.board.v1\n"
+OWNER = "senchess.rules.owner.v2\n"
+BOARD = "senchess.board.v1\n"
 
 
 def unique(pairs):
@@ -92,3 +92,11 @@ def verify(envelope, board):
         return fingerprint(pk), signed
     except (ValueError, KeyError, RecursionError, TypeError):
         return
+
+def rotation(owner,gid,revision,q):
+    """A second ML-DSA proof confirms possession of the destination key."""
+    pk,sig=q.get("public_key"),q.get("signature")
+    if not isinstance(pk,str) or not isinstance(sig,str) or len(pk)!=1752 or len(sig)!=3228: return
+    message=f"senchess.rules.rotate.v1\n{owner}\n{gid}\n{revision}"
+    if rust(dict(proof="verify",message=message,signature=sig,public_key=pk)):
+        return fingerprint(pk)

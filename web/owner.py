@@ -20,7 +20,7 @@ def envelope(request, keys):
         separators=(",", ":"),
         allow_nan=False,
     )
-    message = b"sanchess.rules.owner.v2\n" + payload.encode("utf-8")
+    message = b"senchess.rules.owner.v2\n" + payload.encode("utf-8")
     signature = ml_dsa_44.sign(secret, message)
     return dict(
         protocol=2,
@@ -56,3 +56,17 @@ if __name__ == "__main__":
         print(
             game["revision"], game["status"], game["board"]["moves_san"], game["result"]
         )
+
+
+def rotate(game, replacement):
+    """Sign this request with the current key using send()."""
+    public, secret = replacement
+    gid, revision = game["game_id"], game["revision"]
+    message = f"senchess.rules.rotate.v1\n{game['owner_id']}\n{gid}\n{revision}"
+    return dict(
+        type="owner.rotate",
+        game_id=gid,
+        revision=revision,
+        public_key=base64.b64encode(public).decode(),
+        signature=base64.b64encode(ml_dsa_44.sign(secret, message.encode())).decode(),
+    )

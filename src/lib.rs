@@ -2,5 +2,5 @@
 mod rules;
 pub use rules::*;
 mod protocol;
-pub use protocol::evaluate;
+pub use protocol::{evaluate, restore, resume};
 pub mod clock;

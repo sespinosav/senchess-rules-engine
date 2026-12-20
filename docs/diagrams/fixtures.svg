@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1060" width="1080" height="1060" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif"><title id="title">Where the speed comes from</title><desc id="desc">Median M leaves/s   /   Each panel runs from zero to its own fastest engine.</desc>
+<rect x="0" y="0" width="1080.00" height="1060" rx="20" fill="#091528"/>
+<text x="38" y="44" font-size="16" font-weight="700" fill="#ffda88" text-anchor="start">S E N C H E S S    /    R U L E S    E N G I N E</text>
+<text x="1040" y="44" font-size="16" font-weight="700" fill="#b6c9df" text-anchor="end">v1.0   /   APPLE A18 PRO</text>
+<text x="38" y="98" font-size="39" font-weight="700" fill="#fff6df" text-anchor="start">Where the speed comes from</text>
+<text x="38" y="135" font-size="21" font-weight="500" fill="#b6c9df" text-anchor="start">Median M leaves/s   /   Each panel runs from zero to its own fastest engine.</text>
+<rect x="28" y="166" width="504.00" height="205" rx="12" fill="#12233a"/>
+<text x="46" y="199" font-size="23" font-weight="700" fill="#fff6df" text-anchor="start">Opening · D5</text>
+<text x="511" y="198" font-size="22" font-weight="700" fill="#81e4c3" text-anchor="end">+40.9%</text>
+<text x="46" y="232" font-size="17" font-weight="500" fill="#ffda88" text-anchor="start">1</text>
+<text x="72" y="232" font-size="19" font-weight="700" fill="#ffda88" text-anchor="start">Senchess 1.0</text>
+<rect x="220" y="221" width="195.00" height="9" rx="3" fill="#ffda88"/>
+<text x="511" y="232" font-size="19" font-weight="700" fill="#ffda88" text-anchor="end">1,207.9</text>
+<text x="46" y="262" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">2</text>
+<text x="72" y="262" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">GigaChess</text>
+<rect x="220" y="251" width="138.39" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="262" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">857.2</text>
+<text x="46" y="292" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">3</text>
+<text x="72" y="292" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Disservin</text>
+<rect x="220" y="281" width="51.23" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="292" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">317.3</text>
+<text x="46" y="322" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">4</text>
+<text x="72" y="322" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Stockfish</text>
+<rect x="220" y="311" width="38.88" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="322" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">240.8</text>
+<text x="46" y="352" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">5</text>
+<text x="72" y="352" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Ethereal</text>
+<rect x="220" y="341" width="5.90" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="352" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">36.6</text>
+<rect x="548" y="166" width="504.00" height="205" rx="12" fill="#12233a"/>
+<text x="566" y="199" font-size="23" font-weight="700" fill="#fff6df" text-anchor="start">Kiwipete · D4</text>
+<text x="1031" y="198" font-size="22" font-weight="700" fill="#81e4c3" text-anchor="end">+14.8%</text>
+<text x="566" y="232" font-size="17" font-weight="500" fill="#ffda88" text-anchor="start">1</text>
+<text x="592" y="232" font-size="19" font-weight="700" fill="#ffda88" text-anchor="start">Senchess 1.0</text>
+<rect x="740" y="221" width="195.00" height="9" rx="3" fill="#ffda88"/>
+<text x="1031" y="232" font-size="19" font-weight="700" fill="#ffda88" text-anchor="end">1,510.4</text>
+<text x="566" y="262" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">2</text>
+<text x="592" y="262" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">GigaChess</text>
+<rect x="740" y="251" width="169.80" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="262" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">1,315.2</text>
+<text x="566" y="292" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">3</text>
+<text x="592" y="292" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Disservin</text>
+<rect x="740" y="281" width="49.50" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="292" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">383.4</text>
+<text x="566" y="322" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">4</text>
+<text x="592" y="322" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Stockfish</text>
+<rect x="740" y="311" width="38.90" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="322" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">301.3</text>
+<text x="566" y="352" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">5</text>
+<text x="592" y="352" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Ethereal</text>
+<rect x="740" y="341" width="4.59" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="352" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">35.6</text>
+<rect x="28" y="386" width="504.00" height="205" rx="12" fill="#12233a"/>
+<text x="46" y="419" font-size="23" font-weight="700" fill="#fff6df" text-anchor="start">Endgame · D6</text>
+<text x="511" y="418" font-size="22" font-weight="700" fill="#81e4c3" text-anchor="end">+77.7%</text>
+<text x="46" y="452" font-size="17" font-weight="500" fill="#ffda88" text-anchor="start">1</text>
+<text x="72" y="452" font-size="19" font-weight="700" fill="#ffda88" text-anchor="start">Senchess 1.0</text>
+<rect x="220" y="441" width="195.00" height="9" rx="3" fill="#ffda88"/>
+<text x="511" y="452" font-size="19" font-weight="700" fill="#ffda88" text-anchor="end">1,388.7</text>
+<text x="46" y="482" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">2</text>
+<text x="72" y="482" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">GigaChess</text>
+<rect x="220" y="471" width="109.73" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="482" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">781.5</text>
+<text x="46" y="512" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">3</text>
+<text x="72" y="512" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Disservin</text>
+<rect x="220" y="501" width="42.13" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="512" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">300.0</text>
+<text x="46" y="542" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">4</text>
+<text x="72" y="542" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Stockfish</text>
+<rect x="220" y="531" width="27.44" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="542" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">195.4</text>
+<text x="46" y="572" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">5</text>
+<text x="72" y="572" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Ethereal</text>
+<rect x="220" y="561" width="5.27" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="572" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">37.5</text>
+<rect x="548" y="386" width="504.00" height="205" rx="12" fill="#12233a"/>
+<text x="566" y="419" font-size="23" font-weight="700" fill="#fff6df" text-anchor="start">Promotion · D5</text>
+<text x="1031" y="418" font-size="22" font-weight="700" fill="#81e4c3" text-anchor="end">+13.8%</text>
+<text x="566" y="452" font-size="17" font-weight="500" fill="#ffda88" text-anchor="start">1</text>
+<text x="592" y="452" font-size="19" font-weight="700" fill="#ffda88" text-anchor="start">Senchess 1.0</text>
+<rect x="740" y="441" width="195.00" height="9" rx="3" fill="#ffda88"/>
+<text x="1031" y="452" font-size="19" font-weight="700" fill="#ffda88" text-anchor="end">1,205.8</text>
+<text x="566" y="482" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">2</text>
+<text x="592" y="482" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">GigaChess</text>
+<rect x="740" y="471" width="171.29" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="482" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">1,059.2</text>
+<text x="566" y="512" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">3</text>
+<text x="592" y="512" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Disservin</text>
+<rect x="740" y="501" width="56.42" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="512" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">348.9</text>
+<text x="566" y="542" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">4</text>
+<text x="592" y="542" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Stockfish</text>
+<rect x="740" y="531" width="40.74" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="542" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">251.9</text>
+<text x="566" y="572" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">5</text>
+<text x="592" y="572" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Ethereal</text>
+<rect x="740" y="561" width="5.41" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="572" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">33.5</text>
+<rect x="28" y="606" width="504.00" height="205" rx="12" fill="#12233a"/>
+<text x="46" y="639" font-size="23" font-weight="700" fill="#fff6df" text-anchor="start">Tactics · D4</text>
+<text x="511" y="638" font-size="22" font-weight="700" fill="#81e4c3" text-anchor="end">+9.8%</text>
+<text x="46" y="672" font-size="17" font-weight="500" fill="#ffda88" text-anchor="start">1</text>
+<text x="72" y="672" font-size="19" font-weight="700" fill="#ffda88" text-anchor="start">Senchess 1.0</text>
+<rect x="220" y="661" width="195.00" height="9" rx="3" fill="#ffda88"/>
+<text x="511" y="672" font-size="19" font-weight="700" fill="#ffda88" text-anchor="end">1,197.9</text>
+<text x="46" y="702" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">2</text>
+<text x="72" y="702" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">GigaChess</text>
+<rect x="220" y="691" width="177.53" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="702" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">1,090.6</text>
+<text x="46" y="732" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">3</text>
+<text x="72" y="732" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Disservin</text>
+<rect x="220" y="721" width="60.39" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="732" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">371.0</text>
+<text x="46" y="762" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">4</text>
+<text x="72" y="762" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Stockfish</text>
+<rect x="220" y="751" width="43.99" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="762" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">270.2</text>
+<text x="46" y="792" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">5</text>
+<text x="72" y="792" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Ethereal</text>
+<rect x="220" y="781" width="5.60" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="792" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">34.4</text>
+<rect x="548" y="606" width="504.00" height="205" rx="12" fill="#12233a"/>
+<text x="566" y="639" font-size="23" font-weight="700" fill="#fff6df" text-anchor="start">Middlegame · D4</text>
+<text x="1031" y="638" font-size="22" font-weight="700" fill="#81e4c3" text-anchor="end">+12.9%</text>
+<text x="566" y="672" font-size="17" font-weight="500" fill="#ffda88" text-anchor="start">1</text>
+<text x="592" y="672" font-size="19" font-weight="700" fill="#ffda88" text-anchor="start">Senchess 1.0</text>
+<rect x="740" y="661" width="195.00" height="9" rx="3" fill="#ffda88"/>
+<text x="1031" y="672" font-size="19" font-weight="700" fill="#ffda88" text-anchor="end">1,538.8</text>
+<text x="566" y="702" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">2</text>
+<text x="592" y="702" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">GigaChess</text>
+<rect x="740" y="691" width="172.65" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="702" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">1,362.4</text>
+<text x="566" y="732" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">3</text>
+<text x="592" y="732" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Disservin</text>
+<rect x="740" y="721" width="50.07" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="732" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">395.1</text>
+<text x="566" y="762" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">4</text>
+<text x="592" y="762" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Stockfish</text>
+<rect x="740" y="751" width="41.78" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="762" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">329.7</text>
+<text x="566" y="792" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">5</text>
+<text x="592" y="792" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Ethereal</text>
+<rect x="740" y="781" width="4.75" height="9" rx="3" fill="#83aedb"/>
+<text x="1031" y="792" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">37.5</text>
+<rect x="28" y="826" width="504.00" height="205" rx="12" fill="#12233a"/>
+<text x="46" y="859" font-size="23" font-weight="700" fill="#fff6df" text-anchor="start">Opening · D6</text>
+<text x="511" y="858" font-size="22" font-weight="700" fill="#81e4c3" text-anchor="end">+80.0%</text>
+<text x="46" y="892" font-size="17" font-weight="500" fill="#ffda88" text-anchor="start">1</text>
+<text x="72" y="892" font-size="19" font-weight="700" fill="#ffda88" text-anchor="start">Senchess 1.0</text>
+<rect x="220" y="881" width="195.00" height="9" rx="3" fill="#ffda88"/>
+<text x="511" y="892" font-size="19" font-weight="700" fill="#ffda88" text-anchor="end">1,492.3</text>
+<text x="46" y="922" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">2</text>
+<text x="72" y="922" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">GigaChess</text>
+<rect x="220" y="911" width="108.36" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="922" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">829.3</text>
+<text x="46" y="952" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">3</text>
+<text x="72" y="952" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Disservin</text>
+<rect x="220" y="941" width="43.57" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="952" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">333.4</text>
+<text x="46" y="982" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">4</text>
+<text x="72" y="982" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Stockfish</text>
+<rect x="220" y="971" width="30.45" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="982" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">233.1</text>
+<text x="46" y="1012" font-size="17" font-weight="500" fill="#b6c9df" text-anchor="start">5</text>
+<text x="72" y="1012" font-size="19" font-weight="500" fill="#b6c9df" text-anchor="start">Ethereal</text>
+<rect x="220" y="1001" width="4.65" height="9" rx="3" fill="#83aedb"/>
+<text x="511" y="1012" font-size="19" font-weight="700" fill="#b6c9df" text-anchor="end">35.6</text>
+<text x="570" y="861" font-size="22" font-weight="700" fill="#ffda88" text-anchor="start">Reading the chart</text>
+<text x="570" y="890" font-size="20" font-weight="500" fill="#b6c9df" text-anchor="start">D5 counts five half-moves ahead.</text>
+<text x="570" y="919" font-size="20" font-weight="500" fill="#b6c9df" text-anchor="start">Gold marks Senchess. The percentage</text>
+<text x="570" y="948" font-size="20" font-weight="500" fill="#b6c9df" text-anchor="start">compares it with the fastest rival.</text>
+<text x="570" y="977" font-size="20" font-weight="500" fill="#b6c9df" text-anchor="start">Every timed count must match the</text>
+<text x="570" y="1006" font-size="20" font-weight="500" fill="#b6c9df" text-anchor="start">reference before it enters this chart.</text>
+</svg>

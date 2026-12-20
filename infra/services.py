@@ -212,13 +212,19 @@ if "hot" in tasks:
             "engine.py",
             "proof.py",
             "owned.py",
+            "sessions.py",
             "game.py",
             "hot.py",
             "limit.lua",
             "store.lua",
             "read.lua",
         ],
-        [],
+        [
+            rule(
+                "dynamodb:GetItem dynamodb:PutItem",
+                arn("dynamodb", "table/senchess-sessions"),
+            )
+        ],
         vpc=True,
     )
 if "edge" in tasks:
