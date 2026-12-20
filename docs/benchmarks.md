@@ -1,4 +1,12 @@
-# Senchess 0.2 performance report
+# Sanchess Rules Engine · generator benchmarks
+
+## 0.4 same-machine run
+
+[Raw observations](perft-0.4.csv) · [Current results](../README.md#how-fast-is-the-generator)
+
+The 0.4 driver was compiled from tools/perft/sanchess.rs for the native CPU and compared with the same pinned competitor executables as the prior final run. The harness shuffled process order with seed 478 and checked all 216 measured leaf counts. The previous release tables below give historical context. Clock settlement, game outcomes, claim lists and the HTTP adapter are not executed by perft. Scheduling changes between runs make within-run comparisons more useful than absolute differences across releases.
+
+## 0.2 historical performance report
 
 Measured 20 December 2026. [Raw perft timings](perft.csv) · [Browser samples](browser.csv) · [Architecture](architecture.md)
 
@@ -71,7 +79,7 @@ In a separate repeated Nf3 probe over a reused HTTPS connection, the deployed v0
 
 ## Reproduce
 
-Use a separate directory outside the Senchess repository. Clone these projects into the indicated subdirectories and check out the exact revisions. Follow each project's license if distributing binaries. The drivers build locally and do not copy upstream source into the product.
+Use a separate directory outside the rules repository. Clone these projects into the indicated subdirectories and check out the exact revisions. Follow each project's license if distributing binaries. The drivers build locally and do not copy upstream source into the product.
 
 | Directory | Revision |
 |---|---|
@@ -80,7 +88,7 @@ Use a separate directory outside the Senchess repository. Clone these projects i
 | dis | [Disservin 513c5e8](https://github.com/Disservin/chess-library/tree/513c5e872fa3738501bbcfef10b84ee2f35de5ff) |
 | giga | [GigaChess b312bb8](https://github.com/itshak/gigachess-rs/tree/b312bb8085ddbd59c9a16fe5e498609667ae028c) |
 
-From the Senchess root with the v0.1.0 tag available, set BENCH to the absolute directory containing those checkouts. The [build script](../tools/perft/build.sh) targets Apple ARM64.
+From the project root with the v0.1.0 tag available, set BENCH to the absolute directory containing those checkouts. The [build script](../tools/perft/build.sh) targets Apple ARM64.
 
 ```sh
 ROOT=$PWD

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="182" viewBox="0 0 1140 182" role="img"><title>Closed room persistence</title>
+<rect x="0" y="0" width="1140" height="182" rx="18" fill="#0a1528" stroke="none"/>
+<rect x="20" y="17" width="336" height="148" rx="12" fill="#132741" stroke="#2e4869"/>
+<text x="37" y="47" fill="#f1cc81" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="start">01  /  ARCHIVE</text>
+<text x="37" y="85" fill="#fff4dd" font-family="Arial, sans-serif" font-weight="700" font-size="24" text-anchor="start">DynamoDB</text>
+<text x="37" y="119" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Conditional game and history</text>
+<text x="37" y="144" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Acknowledge after commit</text>
+<path d="M361 91h36m-9 -8 9 8-9 8" fill="none" stroke="#f1cc81" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="402" y="17" width="336" height="148" rx="12" fill="#132741" stroke="#2e4869"/>
+<text x="419" y="47" fill="#95c2ff" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="start">02  /  EXPORT</text>
+<text x="419" y="85" fill="#fff4dd" font-family="Arial, sans-serif" font-weight="700" font-size="24" text-anchor="start">Streams → Lambda</text>
+<text x="419" y="119" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Write Parquet into private S3</text>
+<text x="419" y="144" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Stable key per game</text>
+<path d="M743 91h36m-9 -8 9 8-9 8" fill="none" stroke="#95c2ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="784" y="17" width="336" height="148" rx="12" fill="#132741" stroke="#2e4869"/>
+<text x="801" y="47" fill="#70e2c1" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="start">03  /  QUERY</text>
+<text x="801" y="85" fill="#fff4dd" font-family="Arial, sans-serif" font-weight="700" font-size="24" text-anchor="start">Glue + Athena</text>
+<text x="801" y="119" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Filter by UTC date and mode</text>
+<text x="801" y="144" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Count distinct game IDs</text>
+</svg>

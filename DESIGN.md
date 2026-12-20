@@ -1,4 +1,4 @@
-# Senchess free play · 0.1
+# Sanchess Rules Engine · Test board · 0.1
 
 Play both sides and inspect the legal replies and processing time of any move. A board must be playable before the player reads a description.
 
@@ -30,3 +30,11 @@ Only preview a UCI move from the most recent legal list. The provisional board c
 | Finish | Keep the last position visible. Disable new moves. Show outcome and reason. Undo is restricted to untimed solo play. | Start a new session explicitly or reload to return to the opening once the previous room has ended. |
 
 The desktop editor separates placement from settings. On narrow viewports actions remain reachable while scrolling. A fresh reviewer observed stale invalid-position warnings and a 64-stop editor in the first build. The revised build passed [editor regression tests](tests/editor.py) at widths 320, 390 and 1366, including arrows, Tab, invalid kings, clock switching, masked JSON and refresh recovery. Chromium emulation cannot certify physical-device or screen-reader behavior.
+
+## 0.4 · Clock, audio and confirmation
+
+Keep Clock and Sound visible next to the turn status, before the board on narrow screens. Clock opens a new session configuration with time presets and a per-color override. Show both active balances, including the increment in the Fischer summary. Paste FEN jumps directly to the editable field.
+
+Animate the piece from source to destination without delaying submission. While the server decides, leave a gray translucent silhouette at the origin and render a muted destination over a gold square. The temporary origin is not announced as a real piece. Confirmation removes the silhouette and restores the piece color. Rollback restores the last confirmed state. A checked king has a red square, an exclamation mark and an accessible check label. Respect reduced motion. The Sound toggle persists locally. Synthesize short cues after confirmation, with distinct move, capture, castling, check, ending and rejection sounds.
+
+The draw dialog lists only server-confirmed current and prospective rights. An intended declaration does not animate a move. A correct claim leaves the board unchanged. Test all three viewport widths with the feedback regression script.

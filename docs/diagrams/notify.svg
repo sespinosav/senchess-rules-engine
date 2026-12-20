@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="182" viewBox="0 0 1140 182" role="img"><title>From confirmed state to peer recovery</title>
+<rect x="0" y="0" width="1140" height="182" rx="18" fill="#0a1528" stroke="none"/>
+<rect x="20" y="17" width="336" height="148" rx="12" fill="#132741" stroke="#2e4869"/>
+<text x="37" y="47" fill="#f1cc81" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="start">01  /  COMMITTED</text>
+<text x="37" y="85" fill="#fff4dd" font-family="Arial, sans-serif" font-weight="700" font-size="24" text-anchor="start">move.accepted</text>
+<text x="37" y="119" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">SAN, FEN, clocks and replies</text>
+<text x="37" y="144" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Only one accepted revision</text>
+<path d="M361 91h36m-9 -8 9 8-9 8" fill="none" stroke="#f1cc81" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="402" y="17" width="336" height="148" rx="12" fill="#132741" stroke="#2e4869"/>
+<text x="419" y="47" fill="#95c2ff" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="start">02  /  BROADCAST</text>
+<text x="419" y="85" fill="#fff4dd" font-family="Arial, sans-serif" font-weight="700" font-size="24" text-anchor="start">WebSocket callback</text>
+<text x="419" y="119" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Send the public snapshot</text>
+<text x="419" y="144" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">No token or invite in fan-out</text>
+<path d="M743 91h36m-9 -8 9 8-9 8" fill="none" stroke="#95c2ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="784" y="17" width="336" height="148" rx="12" fill="#132741" stroke="#2e4869"/>
+<text x="801" y="47" fill="#70e2c1" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="start">03  /  RECONNECT</text>
+<text x="801" y="85" fill="#fff4dd" font-family="Arial, sans-serif" font-weight="700" font-size="24" text-anchor="start">sync.request</text>
+<text x="801" y="119" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Bind the new socket</text>
+<text x="801" y="144" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Restore the confirmed state</text>
+</svg>

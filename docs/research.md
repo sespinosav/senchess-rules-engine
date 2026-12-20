@@ -1,4 +1,6 @@
-# Senchess Engine · design and performance investigation
+# Sanchess Rules Engine · design and performance investigation
+
+> Historical experiments from the first release. For the current generator, see the [0.4 measurements](benchmarks.md) and [rules coverage](adjudication.md).
 
 ## What this release measures
 
@@ -6,7 +8,7 @@ Players need a fast, correct answer to “may I move here?” and “what is leg
 
 ## Evidence and limits
 
-| Source examined | Decision for Senchess |
+| Source examined | Decision for Sanchess Rules Engine |
 |---|---|
 | [Lila](https://github.com/lichess-org/lila/tree/f821455) and [GameProxy](https://github.com/lichess-org/lila/blob/f821455/modules/round/src/main/GameProxy.scala) | A live match has an owner. The proxy keeps state and stages writes. Our free board can replay client-owned state. A future competitive path must persist accepted moves before acknowledging them. |
 | [lila-ws](https://github.com/lichess-org/lila-ws/tree/3dd14ad) | Dedicated socket traffic and Redis make sense for fan-out. For one person playing both sides, a managed socket with direct request/reply avoids a broker. |

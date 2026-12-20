@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1344" height="752" viewBox="0 0 1344 752" role="img" aria-labelledby="title desc">
-<title id="title">Senchess Engine · How a move travels</title>
+<title id="title">Sanchess Rules Engine · How a move travels</title>
 <desc id='desc'>A browser previews a move and submits it to API Gateway. Delivery Lambda asks the private Rust referee and Valkey to commit it, then broadcasts the result. SQS schedules clock deadlines. Completed games flow from DynamoDB to S3 and Athena.</desc>
 <defs>
   <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#304463" opacity=".56"/></pattern>
@@ -25,7 +25,7 @@
 </defs>
 <rect width="1344" height="752" rx="22" fill="#091326"/>
 <rect width="1344" height="752" rx="22" fill="url(#dots)"/>
-<text class="tag" x="46" y="52">SENCHESS  /  0.3</text>
+<text class="tag" x="46" y="52">SANCHESS  /  RULES ENGINE  0.4</text>
 <text class="head" x="44" y="106">How a move travels</text>
 <text class="note" x="1297" y="52" text-anchor="end">AWS   /   us-east-1</text>
 <path class="in" d="M777 97h40"/><text class="note" x="833" y="103">Submit</text>

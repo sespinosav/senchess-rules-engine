@@ -1,6 +1,6 @@
-# Senchess API · version 1
+# Sanchess Rules Engine API · version 1
 
-[Guía práctica en español](guia-es.md) · [Nine live request and response pairs with secrets redacted](examples.json)
+[Quickstart](quickstart.md) · [Nine live request and response pairs with secrets redacted](examples.json)
 
 Send JSON to **POST https://engine.senchess.io/v1/play** with Content-Type application/json or send one JSON text frame at a time to **wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live**. GET /health reports the build. On the board, **API** displays the last request and response with secrets removed. [JSON Schema](protocol.schema.json) uses Draft 2020-12. Its root validates ingress. Select a named definition such as `#/$defs/Response` for other boundaries.
 
@@ -83,7 +83,7 @@ All room commands require protocol and type. After enrollment include game_id, a
 | game.create | Optional mode free_play, pvp or pve, initial_fen, rated (only false), players, time_control, actor_id and token. The service can issue a fresh guest when actor_id is omitted. players.white must be the caller, players.black may reserve an opaque actor ID in a two-seat room. | game.created, credentials for a new guest and a single-use invite in PvP. |
 | game.join | game_id, invite and optional guest credentials. Open only to the vacant black seat. | game.started and new credentials if issued. |
 | move.submit | ply, uci, optional client_sent_at (epoch ms, never charged to the clock). Room history supplies moves. | move.accepted or game.ended. The reply also includes fen, ply, san, in_check, checked_king_square, legal_moves and clock for that move. |
-| game.action | action from the list below. | draw.offered, draw.declined, sync.state or game.ended. |
+| game.action | action from the list below. | draw.offered, draw.declined, sync.state, game.ended or move.accepted on a binding incorrect declaration. |
 | sync.request | Current credentials. On a socket this also binds the connection. | sync.state or game.ended on expiry. |
 
 For a friend use game.create with mode pvp. Give the friend only game_id and invite. They send `{"protocol":1,"type":"game.join","game_id":"<game_id>","invite":"<invite>"}`. The adapter accepts pvp and pve as labels for two external seats. In both cases the other client must join and send its own move.submit. A bot ID never launches software. Neither label changes the legal moves, timing or adjudication. Only unrated sessions are supported.
@@ -94,11 +94,44 @@ The Rust core has no player type. The transport accepts gst_ and usr_ UUIDs, as 
 |---|---|
 | resign | Started room. Other side wins unless it has insufficient mating material. |
 | abort | Before two plies. No winner. |
-| offer_draw | Two seats without a pending offer. Valid for 60 seconds or until a move. |
-| accept_draw / decline_draw | Only the opposite seat with a valid offer. |
-| claim_draw | Side to move with a current threefold or 50-move claim. |
+| offer_draw | Two seats without a pending offer. Valid until the recipient declines, moves or the game ends. |
+| accept_draw / decline_draw | Only the opposite seat with a valid offer. Acceptance requires both sides to have moved. |
+| claim_draw | Side to move. Use ply and optionally intended_uci. See formal claims below. |
 | takeback_request | Untimed free play with at least one ply. Removes one move and rebuilds history. |
 | close_analysis | Free play. Archives the position. |
+
+## Formal draw claims
+
+The board returns two distinct values. `claimable` lists current rights. `claim_moves` maps eligible intended UCI moves to arrays of threefold and/or fiftyMove. Empty objects and arrays mean no available claim of that type. A claim ends the game without making the intended move when correct.
+
+For example, start normally and replay seven plies in this stateless calculation.
+
+```json
+{"protocol":1,"moves":["g1f3","g8f6","f3g1","f6g8","g1f3","g8f6","f3g1"]}
+```
+
+The result includes `"claimable":[]` and `"claim_moves":{"f6g8":["threefold"]}`. In a room at that position, Black can send the following command.
+
+```json
+{
+  "protocol":1,
+  "type":"game.action",
+  "game_id":"<game_id>",
+  "actor_id":"<actor_id>",
+  "token":"<token>",
+  "action":"claim_draw",
+  "ply":7,
+  "intended_uci":"f6g8"
+}
+```
+
+The reply is game.ended with winner draw and reason threefold_repetition. The board remains at ply 7. For a fifty-move declaration, replace intended_uci with an eligible move marked fiftyMove and use the current ply. The result reason is fifty_move_rule. For a current-position claim omit intended_uci. Always include ply for new integrations. The original current-claim format without ply still accepts valid claims.
+
+**A formal declaration is binding.** Use the returned claim_moves map for previews. A wrong claim with a legal intended move returns claim_rejected true, penalty_ms and the committed move in move.accepted or game.ended. A wrong current-position claim with an explicit ply returns sync.state and the penalty without moving. A second identical current-position penalty on the same ply is blocked. The opponent receives 120,000 ms in classical play or 60,000 ms for conventional rapid and blitz controls. Classification uses the claimant's initial time plus sixty increments, with 60 minutes as the boundary. Other timed formats use the classical penalty. Untimed games have no time penalty. For two seats a rejected claim also offers a draw.
+
+An intended claim requires an exact ply. Wrong turn, stale ply or an illegal intended UCI returns OUT_OF_TURN, STALE_PLY or ILLEGAL_MOVE without a clock bonus. If the client loses the reply, call sync.request before resubmitting.
+
+A stateless dead board returns `status: "deadPosition"` or the existing `"insufficient"` for basic material cases, with no legal continuations. A move that ends a room this way returns `game.ended` with reason `dead_position` or `insufficient_material`. Creating a new room from a terminal board returns INVALID_INITIAL_FEN. See [adjudication details](adjudication.md).
 
 ## Clock dictionary
 
@@ -132,11 +165,11 @@ The machine-readable schema defines all keys, nullability and enumerations. Game
 | game_id, mode, rated, is_custom_fen, initial_fen, status | Stable room ID, game category, ranking flag, whether FEN was supplied, normalized starting FEN and lifecycle state. |
 | created_at, updated_at, started_at, ended_at | Valkey epoch ms. Start and end stay null until their respective transitions. |
 | players.white / players.black | actor_id, type human or engine, rating (null for guests), connected (last observed presence), engine_profile (descriptive external label or null). A vacant seat has null actor_id. |
-| board | fen, turn, ply, fullmove_number, halfmove_clock, ordered moves_uci and moves_san, position_hashes including the root, in_check, checked_king_square, legal_moves and claimable. Position keys are deterministic 64-bit Zobrist values. Exact positions decide repetition. |
-| draw_offer | null or offered_by, offered_at_ply and expires_at. |
+| board | fen, turn, ply, fullmove_number, halfmove_clock, ordered moves_uci and moves_san, position_hashes including the root, in_check, checked_king_square, legal_moves, claimable and claim_moves. Position keys are deterministic 64-bit Zobrist values. Exact positions decide repetition. |
+| draw_offer | null or offered_by, offered_at_ply and expires_at. New offers have null expiry. |
 | move_telemetry | ply, uci, san, elapsed_ms since turn start, server_received_at, is_engine, optional evaluation eval_cp (null when absent), engine_ns for final Rust move processing. Oversized WS snapshots omit telemetry with telemetry_omitted true. Recover it over HTTP. |
 | result | winner white, black, draw or null and reason from Result. Fivefold and 75-move automatic draws have distinct reasons. |
-| Private HotRecord | state, deadline, invite, expected black seat, peers mapping actor to socket, offline grace deadlines and idle expiry. Never return this wrapper. |
+| Private HotRecord | state, deadline, invite, expected black seat, peers mapping actor to socket, offline grace deadlines and idle expiry. Optional penalized_ply deduplicates incorrect claims. Never return this wrapper. |
 | Timer | Internal queue messages contain only type timeout and game_id. A timer can flag a clock. It cannot submit a move. |
 | DynamoItem | pk = game_id for the complete game. Per-actor history rows use game_id#white or #black with actor_id and ended_at for the index. |
 | Parquet | year/month/day/mode partition path, repeated game metadata and one telemetry row per ply. A zero-ply game has one null-move row. Count distinct game_id for games. |

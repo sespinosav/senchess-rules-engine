@@ -1,6 +1,6 @@
-# Senchess Rules · implementation and release plan
+# Sanchess Rules Engine · implementation and release plan
 
-[Rules API](contract.md) · [State machine](architecture.md) · [UI specification](../DESIGN.md) · [Spanish walkthrough](guia-es.md)
+[Rules API](contract.md) · [State machine](architecture.md) · [UI specification](../DESIGN.md) · [Spanish walkthrough](quickstart.md)
 
 ## Contract first
 
@@ -50,8 +50,8 @@ The timer function retains its original AWS name senchess-cpu. Its package conta
 
 ## Measured limits and next rules checks
 
-- The previous [perft comparison](benchmarks.md) measures move generation on one machine. It does not measure network time. In a separate 30-move 0.3 Chromium sample the median first visible frame was 8 ms, HTTP round trip 124 ms, confirmed frame 139 ms. The respective p95 values were 35, 148 and 160 ms. These are samples from one client. Preview can hide transport delay but cannot eliminate it.
-- Entry checks reject structurally invalid or terminal starts. Historical reachability, every possible dead position and a claim based on an intended future move remain incomplete. Flag and resignation adjudication use conservative per-side material checks. Exact-position repetition claims apply to the recorded history only. Add targeted regression positions before extending these cases.
+- The [perft comparison](benchmarks.md) measures move generation on one machine. It does not measure network time. In a separate 30-move 0.3 Chromium sample the median first visible frame was 8 ms, HTTP round trip 124 ms, confirmed frame 139 ms. The respective p95 values were 35, 148 and 160 ms. These are samples from one client. Preview can hide transport delay but cannot eliminate it.
+- Entry checks reject structurally invalid or terminal starts. See the [FIDE coverage matrix](adjudication.md) for bounded dead-position analysis, intended claims and limitations of a supplied FEN.
 - Payloads are bounded to 8 KiB and 512 plies. A room replays its prefix. Profile longer games before replacing this with incremental state. WebSocket telemetry can be omitted for large snapshots. Use HTTP for full recovery.
 - The session layer uses a single primary shard, asynchronous replication and no eviction. A failover can lose a recent write. Active games are not durable event logs. The minute sweep scans at most 32 due games and 32 pending archives per run. Late notifications do not extend a clock. Monitor memory, queue age, archive lag and error rates before increasing traffic. Closed games remain in hot storage for 24 hours after acknowledgement. Unclosed untimed sessions expire after 24 hours of inactivity.
 - At the observed regional node price of USD 0.0128 per hour per node, two nodes over 730 hours are about USD 18.69. Requests, compute, data, DNS and storage are additional. The USD 50 monthly target is not a hard cap. Check actual charges before expanding capacity.

@@ -1,18 +1,90 @@
-# Senchess Engine
+# Sanchess Rules Engine
 
-[Play on engine.senchess.io](https://engine.senchess.io) · [Guía en español](docs/guia-es.md) · [API guide](docs/contract.md) · [Real payloads and responses](docs/examples.json) · [JSON Schema](docs/protocol.schema.json)
+[Play on engine.senchess.io](https://engine.senchess.io) · [Quickstart](docs/quickstart.md) · [API guide](docs/contract.md) · [Real payloads and responses](docs/examples.json) · [JSON Schema](docs/protocol.schema.json)
 
-**Senchess is the standard chess rules engine.** It validates positions and submitted moves, enumerates legal continuations, adjudicates results and computes clocks. The caller chooses every move. For the standalone Rust library use `default-features = false`. Its inputs are independent of accounts, skill level, opponent software, transport and AWS.
+**Sanchess Rules Engine is the standard chess rules engine.** It validates positions and submitted moves, enumerates legal continuations, adjudicates results and computes clocks. The caller chooses every move. For the standalone Rust library use `default-features = false`. Its inputs are independent of accounts, skill level, opponent software, transport and AWS.
 
 The website is a test board. Its HTTP and WebSocket adapters can hold a session across calls. The [rules](src/rules.rs), [clock](src/clock.rs) and [stateless contract](src/protocol.rs) can all run without the session service.
 
-**Start normally** by opening the board. Choose **New game** to change the opponent or clock. **Untimed** is the default. To set up a puzzle choose **Position / FEN → Clear**, place both kings and the other pieces, choose the side to move and set any castling rights. You can also paste a six-field FEN. Choose **Start as → Choose opponent & clock…** for a timed or multiplayer setup. Select **Load position**. A rejected setup leaves the previous game in place.
+**Start normally** by opening the board. Choose **Clock** beside the turn indicator to set a time control. **Sound** toggles the audio cues. **New game** opens all session settings. **Untimed** is the default. To set up a puzzle choose **Position / FEN → Clear**, place both kings and the other pieces, choose the side to move and set any castling rights. You can also paste a six-field FEN. Choose **Start as → Choose opponent & clock…** for a timed or multiplayer setup. Select **Load position**. A rejected setup leaves the previous game in place.
 
 **Inspect a move** by playing e2 to e4 and opening **API**. It shows the last command and reply with private values hidden. The board previews immediately, then confirms or restores the prior position. The engine time measures Rust work on the final move. Round trip includes the network and the services.
 
 [![How a move travels through AWS](docs/architecture.png)](docs/architecture.md)
 
 [Architecture and state machine](docs/architecture.md) · [Full-size diagram](docs/architecture.svg) · [Implementation and deployment](docs/implementation.md) · [UI specification](DESIGN.md) · [Perft benchmarks](docs/benchmarks.md) · [Research](docs/research.md)
+
+## Inside one move
+
+The diagram above shows the deployed test service. The seven detail views below follow one move from a click to a confirmed position. The Rust library can also run in a local process without AWS.
+
+### 1. Open the board
+
+![DNS, TLS and API Gateway routes](docs/diagrams/ingress.svg)
+
+**Route 53** points the public hostname at **API Gateway**. **ACM** provides the certificate. The site Lambda returns the HTML, CSS, JavaScript and artwork embedded in the binary. The HTTP API sends POST /v1/play to the delivery Lambda. A separate WebSocket API holds open connections for clients that subscribe to changes. [HTTP entry point](src/main.rs) · [Domain stack](infra/domain.yaml)
+
+### 2. Submit a move
+
+![Preview e2e4 locally and verify the request at the service boundary](docs/diagrams/turn.svg)
+
+The browser previews e2e4 only if it appears in the last confirmed legal list. A gray piece marks the move until the reply. The delivery Lambda checks the version, command fields and size. For a stateless request it runs the Rust evaluator locally. For a room it calls a private Lambda that verifies the credential, seat, expected ply and deadline. Only position data, moves and clock inputs cross into the Rust process. [Delivery](rooms/edge.py) · [Private coordinator](rooms/hot.py) · [Rust bridge](src/bin/referee.rs)
+
+### 3. Calculate legality in Rust
+
+![Three board diagrams explaining the e-file pin and the six legal destinations](docs/diagrams/pin.svg)
+
+In this example White's rook on e2 blocks the black rook's attack on the king. Moving sideways would expose e1. Instead of trying every rook move and rebuilding the board each time, the generator restricts the destinations to the e-file. Try the diagram with `k3r3/8/8/8/8/8/4R3/4K3 w - - 0 1`.
+
+| Technique | Why it helps |
+|---|---|
+| Twelve 64-bit bitboards | A bit represents one square. A single bitwise operation intersects a piece's attacks with occupancy or a set of allowed destinations. |
+| Compile-time attack masks and BETWEEN | Precompute lines, pawn attacks, king steps, knight jumps and squares between aligned endpoints. Count blockers on king rays once to identify pins and check evasions. |
+| Hyperbola Quintessence | Subtract the origin bit along a masked line in both bit orders. Borrow propagation identifies squares up to the first blocker in each direction. This avoids a loop over individual squares. |
+| Specialized legality checks | King moves test the resulting occupancy. En passant can remove two blockers, so Rust checks the resulting position explicitly. Double check leaves only king moves. |
+| Exact reversible history | Discard earlier positions after a pawn move, capture or loss of castling rights. Compare complete normalized boards to adjudicate repetitions. Zobrist keys identify positions for diagnostics. A matching hash alone cannot award a draw. |
+| Reused move buffers | Swap two vectors during replay to avoid allocating a new reply list on every ply. For perft only, count final destinations with population counts, treating each promotion choice separately. |
+
+The generator uses established [bitboard techniques](https://www.chessprogramming.org/Bitboards) and [Hyperbola Quintessence](https://www.chessprogramming.org/Hyperbola_Quintessence). The [research notes](docs/research.md) trace the dependencies and earlier experiments. The [rules source](src/rules.rs) and [adjudication guide](docs/adjudication.md) cover the exact position keys, intended claims and tests for dead positions.
+
+### 4. Commit exactly one revision
+
+![Two writers observe the same ply and only one advances the position](docs/diagrams/commit.svg)
+
+**ElastiCache for Valkey** holds the active room in a private VPC. A Lua read returns the room and server time. Rust computes the proposed state outside Valkey. A second script compares the entire previous record and commits the board, clock, socket binding and deadline index together. A competing writer reloads the room and rechecks its guards. No move depends on reaching a particular warm Lambda. [Read](rooms/read.lua) · [Commit](rooms/store.lua) · [Private network](infra/rooms.yaml)
+
+### 5. Settle the clock
+
+![Five minutes minus four seconds plus two seconds gives four minutes and fifty-eight seconds](docs/diagrams/clock.svg)
+
+**Rust** uses integer milliseconds. Valkey supplies the authoritative time. At the exact deadline the active player flags before receiving a bonus. **SQS** schedules short deadlines. **EventBridge** triggers a minute sweep for longer deadlines and missed notifications. Both paths recheck the latest deadline, so an old timer cannot end a later turn early. A terminal notification may arrive after the cutoff. [Clock arithmetic](src/clock.rs) · [Time-control dictionary](docs/contract.md#clock-dictionary)
+
+### 6. Confirm, recover and archive
+
+![Reply to the caller, broadcast the public snapshot and reconnect](docs/diagrams/notify.svg)
+
+The delivery Lambda returns SAN, FEN, legal replies and the current clock. API Gateway sends peer updates over the socket. The client colors a checked king's square red, plays a short sound if enabled, and restores the previous board on rejection. A disconnected client sends sync.request before continuing.
+
+![DynamoDB transactions, stream export and partitioned analytics](docs/diagrams/archive.svg)
+
+After a test session ends, **DynamoDB** stores the result and participant history conditionally. A stream invokes the export Lambda. It writes a Parquet object to **S3** under the game's end date and mode. **Glue** defines the projected partitions for **Athena**. The library does no database work. [Export code](rooms/lake.py) · [Catalog](infra/catalog.py) · [Recovery and limits](docs/implementation.md)
+
+## How fast is the generator?
+
+Median millions of legal leaves per second, same Apple A18 Pro host, one process at a time, one warm-up and nine measured rounds per implementation. All 216 timed answers matched the expected counts. Larger is faster.
+
+| Implementation | Start D5 | Kiwipete D4 | Endgame D6 | Promotion D5 |
+|---|---:|---:|---:|---:|
+| GigaChess | 882.8 | 1334.2 | 810.2 | 1136.9 |
+| Sanchess Rules Engine 0.4 | 505.0 | 807.1 | 516.0 | 698.0 |
+| Stockfish | 250.4 | 306.2 | 202.4 | 259.7 |
+| Disservin | 323.5 | 387.1 | 316.1 | 365.0 |
+| Ethereal | 38.3 | 38.2 | 39.8 | 35.5 |
+| Senchess 0.1 | 53.2 | 52.8 | 45.6 | 49.5 |
+
+In this run Sanchess counted the starting tree about **2.02× as fast as Stockfish** and the promotion tree **2.69× as fast**. GigaChess led all four fixtures. Sanchess bulk-counts final destinations while the Stockfish driver uses its own perft traversal. This measures the complete counting paths. It cannot establish an advantage in playing strength, full adjudication, Lambda duration or network latency.
+
+[Raw 0.4 timings](docs/perft-0.4.csv) · [Methods and pinned revisions](docs/benchmarks.md) · [Reproduce the comparison](tools/perft/compare.py)
 
 ## Start a game with JSON
 
@@ -37,6 +109,10 @@ Expect `move.accepted`, `ply: 1`, `san: "e4"`, legal replies for Black and `cloc
 
 `protocol` selects contract version 1. `moves` is the ordered history for a stateless request. `uci` is a single proposed move. Here the result is e4, e5, Nf3 with Black to move. A room already holds the history. [Try timed starts, invalid boards and recovery](docs/contract.md).
 
+## Rules coverage
+
+See the [FIDE coverage matrix and limits](docs/adjudication.md). The service supports draw claims before an intended move and proven dead positions, including sealed pawn regions. The synchronous path has a bounded proof budget. A complex position can remain unresolved. The project makes no blanket certification claim.
+
 ## Development
 
 Run these checks on stable Rust. The oracle and browser tests use an isolated Python environment with [test dependencies](tests/requirements.txt) and Playwright Chromium. Tests that use ENGINE_URL and ENGINE_WS create synthetic games. Point them at a test deployment.
@@ -51,6 +127,8 @@ cargo build --locked --release --example replay
 python tests/differential.py
 python tools/schema.py
 python tests/rooms.py
+python tests/claims.py
+python tests/feedback.py
 python tests/editor.py
 python tests/browser.py
 python tests/preview.py

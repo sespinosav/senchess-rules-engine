@@ -20,7 +20,7 @@ cases = [
 ]
 names = sys.argv[1:] or [
     "original",
-    "senchess",
+    "sanchess",
     "sf-perft",
     "eth-perft",
     "dis-perft",

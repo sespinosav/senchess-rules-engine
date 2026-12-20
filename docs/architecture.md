@@ -1,4 +1,4 @@
-# Senchess 0.3 · architecture and game lifecycle
+# Sanchess Rules Engine 0.4 · architecture and game lifecycle
 
 [Play](https://engine.senchess.io) · [Command dictionary](contract.md) · [Examples](examples.json) · [Implementation plan](implementation.md)
 
@@ -77,9 +77,9 @@ close / mate / draw / flag -> terminal CAS + pending_archive
             +-> INSERT stream -> Parquet -> projected Athena table
 ```
 
-Each active room has one score in game_timeouts. Its value is the earliest applicable flag, abandonment, draw-offer expiry or idle cutoff. A delayed message carries a game ID. The referee rechecks current state so old timers cannot flag a new turn. A move at the deadline loses on time before receiving an increment. A late sweep can delay the notification. The cutoff stays fixed. See [eight clock definitions and per-side overrides](contract.md#clock-dictionary).
+Each active room has one score in game_timeouts. Its value is the earliest applicable flag, abandonment or idle cutoff. A delayed message carries a game ID. The referee rechecks current state so old timers cannot flag a new turn. A move at the deadline loses on time before receiving an increment. A late sweep can delay the notification. The cutoff stays fixed. See [eight clock definitions and per-side overrides](contract.md#clock-dictionary).
 
-Each side's stage counter starts at zero. For a custom FEN the control starts fresh from ply zero. The supplied halfmove and fullmove counters affect chess rules and notation. Prior repetition history and previous clock usage cannot be reconstructed from FEN alone. Position hashes include actionable en passant rights. Rust uses exact position equality in the reversible history to decide repetition. Threefold and fifty moves are claimable on the current board. Fivefold and 75 moves are automatic, with checkmate taking precedence. See [FIDE Laws of Chess, articles 5, 6 and 9](https://handbook.fide.com/chapter/E012023) and the [coverage limits](implementation.md).
+Each side's stage counter starts at zero. For a custom FEN the control starts fresh from ply zero. The supplied halfmove and fullmove counters affect chess rules and notation. Prior repetition history and previous clock usage cannot be reconstructed from FEN alone. Position hashes include actionable en passant rights. Rust uses exact position equality in the reversible history to decide repetition. Threefold and fifty moves are claimable on the current board or by declaring an eligible legal move. Fivefold and 75 moves are automatic, with checkmate taking precedence. See [FIDE Laws of Chess, articles 5, 6 and 9](https://handbook.fide.com/chapter/E012023) and the [coverage limits](implementation.md).
 
 ## Formal transitions
 
@@ -93,11 +93,13 @@ CREATED is transient within creation. Guards are evaluated against authenticated
 | WAITING_FOR_OPPONENT | game.join | Valid invite, authorized distinct seat | IN_PROGRESS | game.started |
 | IN_PROGRESS | move.submit | Legal, timely, correct ply, nonterminal | IN_PROGRESS | move.accepted |
 | IN_PROGRESS | offer_draw | Two seats, no offer | DRAW_OFFERED | draw.offered |
-| DRAW_OFFERED | decline_draw or 60 s expiry | Opposite seat declines or timer fires | IN_PROGRESS | draw.declined or sync.state |
-| DRAW_OFFERED | move.submit | Legal, timely, nonterminal | IN_PROGRESS | move.accepted, offer cleared |
-| DRAW_OFFERED | accept_draw | Opposite seat before expiry | FINISHED | game.ended, draw_agreement |
+| DRAW_OFFERED | decline_draw | Opposite seat declines | IN_PROGRESS | draw.declined |
+| DRAW_OFFERED | move.submit | Recipient plays a legal nonterminal move | IN_PROGRESS | move.accepted, offer cleared |
+| DRAW_OFFERED | move.submit | Sender plays a legal nonterminal move | DRAW_OFFERED | move.accepted, offer retained |
+| DRAW_OFFERED | accept_draw | Opposite seat after both colors moved | FINISHED | game.ended, draw_agreement |
 | IN_PROGRESS | takeback_request | Untimed free play with history | IN_PROGRESS | sync.state |
-| Any started active state | Legal terminal move, claim_draw, resign, flag or abandonment | Rules verdict, current claim by moving seat, authorized resignation or due deadline | FINISHED | game.ended |
+| Any started active state | Incorrect formal claim | Authorized, current ply, valid intended move if given | Result of declared move or same board, offer in two-seat play | claim_rejected and penalty_ms on the reply |
+| Any started active state | Legal terminal move, claim_draw, resign, flag or abandonment | Rules verdict, current or intended claim by moving seat, authorized resignation or due deadline | FINISHED | game.ended |
 | Any active free play | close_analysis or idle | Player closes or untimed idle reaches 24 h | FINISHED | game.ended, analysis_closed |
 | Any nonterminal room | abort or idle | Fewer than two plies for explicit abort, or 24 h idle without a clock deadline outside free play | ABORTED | game.ended, abort |
 | Any active state | Disconnect or rebind | Current socket or valid credentials | Same until grace expiry | Presence snapshot or sync.state |

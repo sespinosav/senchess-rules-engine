@@ -10,7 +10,11 @@ with open(sys.argv[1]) as source:
 cases = ["start", "kiwipete", "endgame", "promotion"]
 for name, label in [
     ("giga-perft", "GigaChess"),
-    ("senchess", "Senchess 0.2"),
+    (
+        ("sanchess", "Sanchess Rules Engine 0.4")
+        if ("sanchess", "start") in rates
+        else ("senchess", "Senchess 0.2")
+    ),
     ("sf-perft", "Stockfish"),
     ("dis-perft", "Disservin"),
     ("eth-perft", "Ethereal"),

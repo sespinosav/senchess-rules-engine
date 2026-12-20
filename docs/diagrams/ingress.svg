@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="182" viewBox="0 0 1140 182" role="img"><title>From browser to API Gateway</title>
+<rect x="0" y="0" width="1140" height="182" rx="18" fill="#0a1528" stroke="none"/>
+<rect x="20" y="17" width="336" height="148" rx="12" fill="#132741" stroke="#2e4869"/>
+<text x="37" y="47" fill="#f1cc81" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="start">01  /  ADDRESS</text>
+<text x="37" y="85" fill="#fff4dd" font-family="Arial, sans-serif" font-weight="700" font-size="24" text-anchor="start">Route 53 + ACM</text>
+<text x="37" y="119" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Resolve host and use TLS</text>
+<text x="37" y="144" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">engine.senchess.io</text>
+<path d="M361 91h36m-9 -8 9 8-9 8" fill="none" stroke="#f1cc81" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="402" y="17" width="336" height="148" rx="12" fill="#132741" stroke="#2e4869"/>
+<text x="419" y="47" fill="#95c2ff" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="start">02  /  ROUTING</text>
+<text x="419" y="85" fill="#fff4dd" font-family="Arial, sans-serif" font-weight="700" font-size="24" text-anchor="start">API Gateway</text>
+<text x="419" y="119" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">GET requests load the board</text>
+<text x="419" y="144" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">POST or WSS carries JSON</text>
+<path d="M743 91h36m-9 -8 9 8-9 8" fill="none" stroke="#95c2ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="784" y="17" width="336" height="148" rx="12" fill="#132741" stroke="#2e4869"/>
+<text x="801" y="47" fill="#70e2c1" font-family="Arial, sans-serif" font-weight="700" font-size="15" text-anchor="start">03  /  ENTRY POINT</text>
+<text x="801" y="85" fill="#fff4dd" font-family="Arial, sans-serif" font-weight="700" font-size="24" text-anchor="start">Site or delivery Lambda</text>
+<text x="801" y="119" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">Serve assets or parse a command</text>
+<text x="801" y="144" fill="#bdcee6" font-family="Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start">One reply per request</text>
+</svg>
