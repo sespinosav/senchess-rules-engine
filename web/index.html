@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Senchess Engine · Free play</title>
+    <link rel="icon" href="/sello.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <img src="/sello.png" alt="" /><strong>Senchess</strong
+        ><span class="line"></span>Engine
+        <span id="connection" role="status">Connecting</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="play" aria-label="Free play">
+        <div class="frame">
+          <div id="board" aria-label="Chessboard" role="group"></div>
+        </div>
+        <div class="tools">
+          <button id="flip">
+            <svg viewBox="0 0 24 24"><path d="M3 9h17l-5-5M21 15H4l5 5" /></svg
+            >Flip board
+          </button>
+          <button id="position">
+            <svg viewBox="0 0 24 24">
+              <path d="M10 5H4v14h6m4 0h6V5h-6M9 12h6m-3-3v6" /></svg
+            >Position / FEN
+          </button>
+        </div>
+      </section>
+      <aside>
+        <div class="turn">
+          <img src="/rey.webp" alt="" />
+          <div>
+            <div class="eyebrow">Free play</div>
+            <h1 id="turn" aria-live="polite">Setting up…</h1>
+          </div>
+        </div>
+        <p id="hint" aria-live="polite">Preparing the board.</p>
+        <div id="failure" role="alert" hidden>
+          <span></span> <button id="retry">Retry</button>
+        </div>
+        <div class="stats">
+          <div>Legal moves<b id="legal">—</b></div>
+          <div>Engine time<b id="time">—</b></div>
+          <div>Round trip<b id="rtt">—</b></div>
+        </div>
+        <div class="journal">
+          <h2>Move history</h2>
+          <div class="row legend">
+            <span>#</span><span>White</span><span>Black</span>
+          </div>
+          <div id="moves" role="region" tabindex="0" aria-label="Move history"></div>
+        </div>
+        <div class="actions">
+          <button id="undo" disabled>
+            <svg viewBox="0 0 24 24">
+              <path d="M9 5l-6 6 6 6M4 11h10q7 0 7 8" /></svg
+            >Undo
+          </button>
+          <button class="primary" id="new">
+            <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></svg>New game
+          </button>
+        </div>
+      </aside>
+    </main>
+    <dialog id="fen">
+      <form id="load">
+        <h2>Position / FEN</h2>
+        <label for="input"
+          >Copy the current FEN or paste a starting position.</label
+        >
+        <textarea
+          id="input"
+          required
+          maxlength="128"
+          rows="4"
+          spellcheck="false"
+        ></textarea>
+        <p id="problem" role="alert"></p>
+        <div class="actions">
+          <button type="button" class="cancel">Cancel</button
+          ><button class="primary">Load position</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="promote">
+      <h2>Promote pawn</h2>
+      <div id="options"></div>
+      <button class="cancel">Cancel</button>
+    </dialog>
+    <dialog id="reset">
+      <h2>Start a new game?</h2>
+      <p>This clears the current move history.</p>
+      <div class="actions">
+        <button class="cancel">Cancel</button
+        ><button id="confirm" class="primary">Start game</button>
+      </div>
+    </dialog>
+  </body>
+</html>
