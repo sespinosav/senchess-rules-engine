@@ -36,6 +36,7 @@ with sync_playwright() as pl:
         p.click("[data-s=e4]")
         expect(p.locator("#turn")).to_have_text("Black to move")
         p.click("#inspect")
+        expect(p.locator("#responseJSON")).to_contain_text('"san"')
         resp = json.loads(p.inner_text("#responseJSON"))
         assert resp["san"] == "e4" and resp["clock"]["running_for"] == "b"
         req = json.loads(p.inner_text("#requestJSON"))

@@ -1,6 +1,7 @@
 """Exercise only newly created synthetic games. Use a local endpoint for denial tests."""
 
-import os, sys, requests, time
+import json, os, sys, requests
+from websockets.sync.client import connect
 from pathlib import Path
 
 sys.path.insert(0, str(Path("web").resolve()))
@@ -70,6 +71,13 @@ def run():
     for q in (undo, move, final):
         assert signed(dict(q, revision=4), 409)["code"] == "GAME_ALREADY_FINISHED"
     assert signed(sync)["game"] == g
+    if not local and os.getenv("ENGINE_WS"):
+        with connect(os.environ["ENGINE_WS"]) as ws:
+            ws.send(json.dumps(envelope(sync, key)))
+            assert json.loads(ws.recv(timeout=10))["game"] == g
+        print(
+            "The same signed owner read the identical finalized snapshot over WebSocket"
+        )
     print(
         "Signed create, Qh8#, timed undo, stale write, replayed move, immutable final and read passed"
     )
