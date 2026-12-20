@@ -1,5 +1,5 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "factory-design-intelligence": {
     "origin": "Santiago’s Factory",
     "modules": ["creative-direction", "design-systems", "interaction-design", "anti-slop", "visual-critique"]

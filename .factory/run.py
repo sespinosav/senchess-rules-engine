@@ -55,6 +55,7 @@ def plan(jobs, shared=False):
     files = [f".factory/library/{name}/SKILL.md" for name in dict.fromkeys(selected)]
     result = {
         "phases": jobs,
+        "git_policy": "Conventional Commits for new commit subjects and PR titles. Check with .factory/conventional.py --title TITLE.",
         "read": files,
         "impact_required": bool(shared or IMPACT.intersection(jobs)),
         "graph_command": "python3 .factory/run.py impact <symbol>",
