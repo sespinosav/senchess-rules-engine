@@ -1,0 +1,841 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Senchess Rules transport, board, session workers and archive catalog
+Parameters:
+  Bucket:
+    Type: String
+  First:
+    Type: String
+  Second:
+    Type: String
+  Group:
+    Type: String
+  Endpoint:
+    Type: String
+  Stream:
+    Type: String
+  Jobs:
+    Type: String
+  BoardOwner:
+    Type: String
+    AllowedPattern: '[0-9a-f]{64}'
+    Description: Public key fingerprint of the existing board signer
+  WebSha:
+    Type: String
+    AllowedPattern: '[0-9a-f]{64}'
+  RefereeSha:
+    Type: String
+    AllowedPattern: '[0-9a-f]{64}'
+  DeliverySha:
+    Type: String
+    AllowedPattern: '[0-9a-f]{64}'
+  AnalyticsSha:
+    Type: String
+    AllowedPattern: '[0-9a-f]{64}'
+Resources:
+
+  WebLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: /aws/lambda/senchess-engine-v1
+      RetentionInDays: 7
+
+  WebRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RoleName: senchess-engine-v1
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: OwnLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/senchess-engine-v1:*
+      Tags:
+        - Key: Project
+          Value: Senchess
+
+  Web:
+    Type: AWS::Lambda::Function
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    DependsOn: WebLogs
+    Properties:
+      FunctionName: senchess-engine-v1
+      Runtime: provided.al2023
+      Handler: bootstrap
+      Architectures:
+        - arm64
+      MemorySize: 512
+      Timeout: 4
+      Role: !GetAtt WebRole.Arn
+      Environment:
+        Variables:
+          SOCKET_API_ID: !Ref SocketApi
+      Code:
+        S3Bucket: !Ref Bucket
+        S3Key: !Sub build/rules/${WebSha}.zip
+      Tags:
+        - Key: Project
+          Value: Senchess
+
+  WebHttpInvoke:
+    Type: AWS::Lambda::Permission
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !Ref Web
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*
+
+  WebSocketInvoke:
+    Type: AWS::Lambda::Permission
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !Ref Web
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${SocketApi}/*
+
+  RefereeLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: /aws/lambda/senchess-referee
+      RetentionInDays: 7
+
+  RefereeRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RoleName: senchess-referee
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: Senchess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                Resource: !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/senchess-sessions
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/senchess-referee:*
+              - Effect: Allow
+                Action:
+                  - ec2:CreateNetworkInterface
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeSubnets
+                  - ec2:DeleteNetworkInterface
+                  - ec2:AssignPrivateIpAddresses
+                  - ec2:UnassignPrivateIpAddresses
+                Resource: '*'
+      Tags:
+        - Key: Project
+          Value: Senchess
+
+  Referee:
+    Type: AWS::Lambda::Function
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    DependsOn: RefereeLogs
+    Properties:
+      FunctionName: senchess-referee
+      Runtime: python3.12
+      Handler: hot.handler
+      Architectures:
+        - arm64
+      MemorySize: 512
+      Timeout: 15
+      Role: !GetAtt RefereeRole.Arn
+      Code:
+        S3Bucket: !Ref Bucket
+        S3Key: !Sub build/rules/${RefereeSha}.zip
+      Tags:
+        - Key: Project
+          Value: Senchess
+      VpcConfig:
+        SubnetIds:
+          - Ref: First
+          - Ref: Second
+        SecurityGroupIds:
+          - Ref: Group
+      Environment:
+        Variables:
+          CACHE: !Ref Endpoint
+          BOARD_OWNER: !Ref BoardOwner
+
+  DeliveryLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: /aws/lambda/senchess-delivery
+      RetentionInDays: 7
+
+  DeliveryRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RoleName: senchess-delivery
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: Senchess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:InvokeFunction
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:senchess-referee
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:senchess-cpu
+              - Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:GetItem
+                Resource: !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/senchess-history
+              - Effect: Allow
+                Action:
+                  - execute-api:ManageConnections
+                Resource: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${SocketApi}/live/POST/@connections/*
+              - Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/senchess/board/ml-dsa-44
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/senchess-delivery:*
+      Tags:
+        - Key: Project
+          Value: Senchess
+
+  Delivery:
+    Type: AWS::Lambda::Function
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    DependsOn: DeliveryLogs
+    Properties:
+      FunctionName: senchess-delivery
+      Runtime: python3.12
+      Handler: edge.handler
+      Architectures:
+        - arm64
+      MemorySize: 512
+      Timeout: 15
+      Role: !GetAtt DeliveryRole.Arn
+      Code:
+        S3Bucket: !Ref Bucket
+        S3Key: !Sub build/rules/${DeliverySha}.zip
+      Tags:
+        - Key: Project
+          Value: Senchess
+      Environment:
+        Variables:
+          QUEUE: !Ref Jobs
+          BUCKET: !Ref Bucket
+          SOCKET: !Sub https://${SocketApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live
+
+  DeliveryHttpInvoke:
+    Type: AWS::Lambda::Permission
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !Ref Delivery
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*
+
+  DeliverySocketInvoke:
+    Type: AWS::Lambda::Permission
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !Ref Delivery
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${SocketApi}/*
+
+  TimerLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: /aws/lambda/senchess-cpu
+      RetentionInDays: 7
+
+  TimerRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RoleName: senchess-cpu
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: Senchess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:InvokeFunction
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:senchess-referee
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:senchess-cpu
+              - Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:GetItem
+                Resource: !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/senchess-history
+              - Effect: Allow
+                Action:
+                  - execute-api:ManageConnections
+                Resource: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${SocketApi}/live/POST/@connections/*
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:senchess-cpu
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/senchess-cpu:*
+      Tags:
+        - Key: Project
+          Value: Senchess
+
+  Timer:
+    Type: AWS::Lambda::Function
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    DependsOn: TimerLogs
+    Properties:
+      FunctionName: senchess-cpu
+      Runtime: python3.12
+      Handler: edge.worker
+      Architectures:
+        - arm64
+      MemorySize: 512
+      Timeout: 25
+      Role: !GetAtt TimerRole.Arn
+      Code:
+        S3Bucket: !Ref Bucket
+        S3Key: !Sub build/rules/${DeliverySha}.zip
+      Tags:
+        - Key: Project
+          Value: Senchess
+      Environment:
+        Variables:
+          QUEUE: !Ref Jobs
+          BUCKET: !Ref Bucket
+          SOCKET: !Sub https://${SocketApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live
+
+  TimerSource:
+    Type: AWS::Lambda::EventSourceMapping
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !GetAtt Timer.Arn
+      Enabled: true
+      BatchSize: 1
+      EventSourceArn: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:senchess-cpu
+      ScalingConfig:
+        MaximumConcurrency: 4
+
+  SweepLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: /aws/lambda/senchess-sweep
+      RetentionInDays: 7
+
+  SweepRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RoleName: senchess-sweep
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: Senchess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:InvokeFunction
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:senchess-referee
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:senchess-cpu
+              - Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:GetItem
+                Resource: !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/senchess-history
+              - Effect: Allow
+                Action:
+                  - execute-api:ManageConnections
+                Resource: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${SocketApi}/live/POST/@connections/*
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/senchess-sweep:*
+      Tags:
+        - Key: Project
+          Value: Senchess
+
+  Sweep:
+    Type: AWS::Lambda::Function
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    DependsOn: SweepLogs
+    Properties:
+      FunctionName: senchess-sweep
+      Runtime: python3.12
+      Handler: edge.sweep
+      Architectures:
+        - arm64
+      MemorySize: 512
+      Timeout: 60
+      Role: !GetAtt SweepRole.Arn
+      Code:
+        S3Bucket: !Ref Bucket
+        S3Key: !Sub build/rules/${DeliverySha}.zip
+      Tags:
+        - Key: Project
+          Value: Senchess
+      Environment:
+        Variables:
+          QUEUE: !Ref Jobs
+          BUCKET: !Ref Bucket
+          SOCKET: !Sub https://${SocketApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live
+
+  SweepScheduleInvoke:
+    Type: AWS::Lambda::Permission
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !Ref Sweep
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt MinuteSchedule.Arn
+
+  AnalyticsLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: /aws/lambda/senchess-analytics
+      RetentionInDays: 7
+
+  AnalyticsRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RoleName: senchess-analytics
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: Senchess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:DescribeStream
+                  - dynamodb:GetRecords
+                  - dynamodb:GetShardIterator
+                  - dynamodb:ListStreams
+                Resource: !Ref Stream
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::${Bucket}/games/*
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:senchess-failures
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/senchess-analytics:*
+      Tags:
+        - Key: Project
+          Value: Senchess
+
+  Analytics:
+    Type: AWS::Lambda::Function
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    DependsOn: AnalyticsLogs
+    Properties:
+      FunctionName: senchess-analytics
+      Runtime: python3.12
+      Handler: lake.handler
+      Architectures:
+        - arm64
+      MemorySize: 1024
+      Timeout: 60
+      Role: !GetAtt AnalyticsRole.Arn
+      Code:
+        S3Bucket: !Ref Bucket
+        S3Key: !Sub build/rules/${AnalyticsSha}.zip
+      Tags:
+        - Key: Project
+          Value: Senchess
+      Environment:
+        Variables:
+          QUEUE: !Ref Jobs
+          BUCKET: !Ref Bucket
+          SOCKET: !Sub https://${SocketApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live
+
+  AnalyticsSource:
+    Type: AWS::Lambda::EventSourceMapping
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !GetAtt Analytics.Arn
+      Enabled: true
+      BatchSize: 10
+      EventSourceArn: !Ref Stream
+      StartingPosition: TRIM_HORIZON
+      BisectBatchOnFunctionError: true
+      MaximumRetryAttempts: 6
+      DestinationConfig:
+        OnFailure:
+          Destination: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:senchess-failures
+
+  MinuteSchedule:
+    Type: AWS::Events::Rule
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: senchess-sweep
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets:
+        - Id: scan
+          Arn: !GetAtt Sweep.Arn
+
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: senchess-engine-v1-http
+      ProtocolType: HTTP
+      RouteSelectionExpression: $request.method $request.path
+      Tags:
+        Project: Senchess
+
+  HttpWebIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Web.Arn}/invocations
+      TimeoutInMillis: 30000
+      PayloadFormatVersion: '2.0'
+
+  HttpDeliveryIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Delivery.Arn}/invocations
+      TimeoutInMillis: 30000
+      PayloadFormatVersion: '2.0'
+
+  HttpDefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RouteKey: $default
+      AuthorizationType: NONE
+      ApiId: !Ref HttpApi
+      Target: !Sub integrations/${HttpWebIntegration}
+
+  HttpPlayRoute:
+    Type: AWS::ApiGatewayV2::Route
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RouteKey: POST /v1/play
+      AuthorizationType: NONE
+      ApiId: !Ref HttpApi
+      Target: !Sub integrations/${HttpDeliveryIntegration}
+
+  HttpStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        DetailedMetricsEnabled: false
+        ThrottlingBurstLimit: 60
+        ThrottlingRateLimit: 25.0
+      Tags:
+        Project: Senchess
+
+  SocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: senchess-engine-v1-websocket
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action
+      Tags:
+        Project: Senchess
+
+  SocketDeliveryStandby:
+    Type: AWS::ApiGatewayV2::Integration
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ApiId: !Ref SocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Delivery.Arn}/invocations
+      TimeoutInMillis: 29000
+
+  SocketDeliveryIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ApiId: !Ref SocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Delivery.Arn}/invocations
+      TimeoutInMillis: 29000
+
+  SocketDisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RouteKey: $disconnect
+      AuthorizationType: NONE
+      ApiId: !Ref SocketApi
+      Target: !Sub integrations/${SocketDeliveryIntegration}
+
+  SocketDefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RouteKey: $default
+      AuthorizationType: NONE
+      RouteResponseSelectionExpression: $default
+      OperationName: RoomCommands
+      ApiId: !Ref SocketApi
+      Target: !Sub integrations/${SocketDeliveryIntegration}
+
+  SocketReply:
+    Type: AWS::ApiGatewayV2::RouteResponse
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ApiId: !Ref SocketApi
+      RouteId: !Ref SocketDefaultRoute
+      RouteResponseKey: $default
+
+  SocketConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RouteKey: $connect
+      AuthorizationType: NONE
+      ApiId: !Ref SocketApi
+      Target: !Sub integrations/${SocketDeliveryIntegration}
+
+  SocketStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ApiId: !Ref SocketApi
+      StageName: live
+      AutoDeploy: true
+      DefaultRouteSettings:
+        DataTraceEnabled: false
+        DetailedMetricsEnabled: false
+        LoggingLevel: 'OFF'
+        ThrottlingBurstLimit: 60
+        ThrottlingRateLimit: 25.0
+      Tags:
+        Project: Senchess
+
+  Catalog:
+    Type: AWS::Glue::Database
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: senchess
+
+  Moves:
+    Type: AWS::Glue::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref Catalog
+      TableInput:
+        Name: moves
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          projection.month.digits: '2'
+          projection.month.range: 1,12
+          projection.day.type: integer
+          projection.month.type: integer
+          projection.year.digits: '4'
+          classification: parquet
+          projection.enabled: 'true'
+          projection.day.digits: '2'
+          projection.mode.values: free_play,pvp,pve
+          projection.mode.type: enum
+          projection.year.type: integer
+          projection.day.range: 1,31
+          storage.location.template:
+            Fn::Join:
+              - ''
+              - - s3://
+                - Ref: Bucket
+                - /games/year=${year}/month=${month}/day=${day}/mode=${mode}/
+          projection.year.range: 2026,2050
+        PartitionKeys:
+          - Name: year
+            Type: string
+          - Name: month
+            Type: string
+          - Name: day
+            Type: string
+          - Name: mode
+            Type: string
+        StorageDescriptor:
+          Columns:
+            - Name: game_id
+              Type: string
+            - Name: initial_fen
+              Type: string
+            - Name: result
+              Type: string
+            - Name: winner
+              Type: string
+            - Name: final_fen
+              Type: string
+            - Name: time_control
+              Type: string
+            - Name: uci
+              Type: string
+            - Name: san
+              Type: string
+            - Name: created_at
+              Type: bigint
+            - Name: ended_at
+              Type: bigint
+            - Name: ply
+              Type: bigint
+            - Name: elapsed_ms
+              Type: bigint
+            - Name: server_received_at
+              Type: bigint
+            - Name: eval_cp
+              Type: bigint
+            - Name: engine_ns
+              Type: bigint
+            - Name: is_custom_fen
+              Type: boolean
+            - Name: rated
+              Type: boolean
+            - Name: is_engine
+              Type: boolean
+          Location: !Sub s3://${Bucket}/games/
+          InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+Outputs:
+  HttpApiId:
+    Value: !Ref HttpApi
+  SocketApiId:
+    Value: !Ref SocketApi

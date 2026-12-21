@@ -16,7 +16,7 @@ The caller supplies a starting position, an ordered prefix and at most one propo
 
 The standalone build uses `cargo check --locked --no-default-features`. Application adapters live outside the library. The Rust stdin bridge only handles rule calculations, clock inputs and per-color material checks. Public clients never supply the authoritative timestamp or a clock balance to the session endpoint. Every move must be proposed by an external caller. External actor labels are session metadata.
 
-The [signed owner service](ownership.md) uses the local release binary to derive the demo public fingerprint at deploy time. The deployment creates a SecureString only if absent. Pin that fingerprint in the private function environment. Preserve this parameter across redeployments. The delivery role alone among the runtime roles can read this parameter. Never commit it or print a decrypted response. Update the scheduler, sweep and delivery packages whenever their shared adapter changes. For rollback preserve final records and protocol guards. Do not revert a live coordinator to a version that treats REVIEW as an active position.
+The [signed owner service](ownership.md) pins the demo signer’s public fingerprint in the private function environment. The signing seed is an existing SecureString. Deploying code leaves it untouched. Preserve this parameter across redeployments. The delivery role alone among the runtime roles can read this parameter. Never commit it or print a decrypted response. Update the scheduler, sweep and delivery packages whenever their shared adapter changes. For rollback preserve final records and protocol guards. Do not revert a live coordinator to a version that treats REVIEW as an active position.
 
 ## Verification sequence
 
@@ -25,19 +25,33 @@ The [signed owner service](ownership.md) uses the local release binary to derive
 3. Inspect the actual board at desktop and narrow widths. Create a position graphically and from the equivalent FEN. Test every clock family in Rust and an asymmetric game through the API. Recheck promotion, en passant, castling, disconnect and refresh.
 4. Inspect logs for errors, the pending archive queue and the terminal record. A restart must not create a second move. Replay a failed archive using its original game key. Never log tokens or invitations.
 
-## Deploy the test service
+## Deploy with CloudFormation
 
-Use a separate AWS account for each environment. Set DEPLOY_ACCOUNT to the expected account ID. The Lambda packaging scripts require boto3 and Python 3.12. Keep BUILD outside the checkout. For the original HTTP and WebSocket API bootstrap use infra/deploy.py after running the following.
+Only the hosted service needs these steps. [Embed the Rust library](../README.md#use-the-rust-library-without-aws) to run without AWS.
+
+All service resources are declared in four CloudFormation stacks in `us-east-1`. Deploy in this order. Wait for each stack to finish before planning its dependents.
+
+| Step | Stack | Resources and handoff |
+| --- | --- | --- |
+| [rooms](../infra/rooms.yaml) | `senchess-rooms` | VPC, private subnets, Valkey, DynamoDB history, SQS and private S3 bucket. Exposes the stream, queue URL, network and bucket to the runtime |
+| [sessions](../infra/sessions.yaml) | `senchess-sessions` | Durable sessions and private DynamoDB endpoint. Uses the rooms VPC and its main route table |
+| [runtime](../infra/runtime.yaml) | `senchess-rules-runtime` | Six Lambda functions, roles, log groups, invocation grants, HTTP and WebSocket APIs, routes, integrations, stages, event sources, EventBridge schedule and Glue database and table |
+| [domain](../infra/domain.yaml) | `senchess-engine-domain` | ACM certificate, API mapping and Route 53 alias for `engine.senchess.io`. Uses the HTTP API output |
+
+The root domain and its landing page are managed separately. The runtime uses unqualified function ARNs. Its WebSocket ID supplies the browser endpoint, documentation, content security policy, connection permissions and callback URL.
+
+### Build artifacts
+
+Use Python 3.12 in a virtual environment, stable Rust and the `zip` utility. Set `BUILD` to a clean directory outside the repository and `DEPLOY_ACCOUNT` to the independently verified 12-digit account ID. Use a dedicated AWS account per environment. The two existing subnet availability zones are pinned to preserve physical resources. Confirm their availability before creating a new installation.
 
 ```sh
+python -m pip install boto3==1.42.97
 rustup target add wasm32-unknown-unknown aarch64-unknown-linux-musl
-cargo build --locked --release --bin referee
 sh infra/build.sh
+python infra/package.py "$BUILD" web
 ```
 
-On a new deployment provision infra/rooms.yaml as senchess-rooms in us-east-1. Run `python infra/sessions.py` once after the rooms stack is ready to add the signed session table and its private gateway endpoint. Set HTTP_API and WS_API to the bootstrap IDs. Update the test board socket host and its connect-src allowlist for this environment. The optional domain templates infra/domain.yaml and infra/apex.yaml take the HTTP Api and Route 53 Zone. Domain registration is separate. Preserve ACM validation records.
-
-Build the two Python dependencies in a fresh BUILD directory. Only the analytics adapter needs PyArrow.
+The web ZIP contains the ARM64 bootstrap with the board and WebAssembly preview. A full initial release also needs the following bundles.
 
 ```sh
 python -m pip install --target "$BUILD/redislib" --no-deps redis==5.2.1
@@ -45,11 +59,34 @@ python -m pip install --target "$BUILD/arrow" --no-deps --only-binary=:all: \
   --platform manylinux2014_aarch64 --implementation cp --python-version 3.12 \
   numpy==2.2.6 pyarrow==18.1.0
 (cd "$BUILD/arrow" && zip -qr "$BUILD/arrow.zip" numpy numpy.libs pyarrow -x '*tests/*' '*__pycache__*')
-python infra/services.py hot edge timers sweep lake wire routes
-python infra/catalog.py
+python infra/package.py "$BUILD" referee delivery analytics
 ```
 
-The timer function retains its original AWS name senchess-cpu. Its package contains only the transport code and referee bridge. The queue accepts timeout notifications. The minute sweep handles missed deadlines and pending archives. For later updates deploy just the named components that changed. Verify HTTP, WebSocket default route responses and GET /health before serving traffic. Services use unqualified function names. Rebuild and redeploy the last compatible commit to roll back. Preserve the live Valkey schema and terminal records during rollback.
+The private referee bundle includes the Rust bridge, Lua and Redis client. Delivery, timer (`senchess-cpu`) and sweep share one ZIP and three handlers. Package both `delivery` and `referee` when changing the bridge. Analytics alone carries PyArrow.
+
+### Review and apply
+
+The [release helper](../infra/deploy.py) checks the account, reads upstream outputs and stages ZIPs under `build/rules/<sha256>.zip` in the private bucket. It verifies the stored digest and submits a CloudFormation change set. All provisioning and Lambda updates run through CloudFormation. Only the named package hashes change during a code release. Review the stack, change set and parameter changes in AWS before executing the printed command.
+
+For a routine web release, use the two commands below. Replace `NAME` with the exact name printed by the plan. The helper refuses removals, replacements and incomplete reviews. An identical plan reports `No changes`.
+
+```sh
+python infra/deploy.py plan runtime --packages web
+python infra/deploy.py apply runtime --change-set NAME
+```
+
+For a fresh installation, run `plan rooms`, `plan sessions`, `plan runtime --packages web delivery referee analytics` and `plan domain` with the same helper. Apply each change set before continuing. For a template-only change omit `--packages`. The HTTP API can also be used without a custom domain. The domain stack requires the existing public hosted zone ID in `HOSTED_ZONE_ID` at creation. Domain registration is outside the stack.
+
+**Key custody.** Provision the demo signer under `/senchess/board/ml-dsa-44` as a SecureString before the first runtime creation. The existing service already has this key. Its value is a base64-encoded 32-byte ML-DSA-44 seed. Supply only `BOARD_OWNER_FINGERPRINT`, the lowercase hexadecimal SHA-256 of the raw public key, when creating the runtime. The deployment helper never fetches, prints or rotates the seed. CloudFormation preserves the previous fingerprint on updates. [AWS::SSM::Parameter](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssm-parameter.html) does not create SecureString parameters.
+
+### Verification and recovery
+
+Production adopted the existing named resources through an import-only change set. Keep their logical IDs stable. Both WebSocket integrations are retained for parity with the imported API. The three active routes point at `SocketDeliveryIntegration`. No route uses `SocketDeliveryStandby`. Creating a replacement stack over existing names will fail. Use a reviewed [CloudFormation resource import](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/import-resources-manually.html) for existing infrastructure.
+
+- Check `GET /health`, the board, `/doc` and both transports. Replay `f2f3 e7e5 g2g4 d8h4` through the stateless contract. Expect `checkmate`, no legal replies and the same final FEN.
+- Check drift and compare the four integration URIs, the SQS mapping and the DynamoDB stream mapping directly. The latter six are outside the automated drift report. Keep the stream checkpoint, failure queue and timer schedule intact.
+- Keep prior ZIPs and the last successful template. For rollback, stage the previously verified packages and plan against the last compatible template. Review and apply through CloudFormation. Never roll back session data or replay the archive stream from a new mapping. The runtime resources have retain policies to protect the imported service. Stack deletion is not a rollback.
+- Run `python tests/deployment.py` for offline deployment guards and `python tests/library.py` for the standalone example. CI validates templates and tests code without deploying.
 
 ## Measured limits and next rules checks
 

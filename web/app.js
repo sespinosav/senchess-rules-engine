@@ -619,7 +619,7 @@ function create(
 function connect() {
   if (!room || room.finalized || room.mode === "free_play") return;
   const ws = (socket = new WebSocket(
-    "wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com/live",
+    "wss://__SOCKET_HOST__/live",
   ));
   ws.onopen = () => {
     if (socket === ws) ws.send(JSON.stringify(payload("sync.request")));

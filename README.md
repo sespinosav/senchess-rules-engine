@@ -6,6 +6,8 @@
 
 The website is a test board. Its HTTP and WebSocket adapters can hold a session across calls. The [rules](src/rules.rs), [clock](src/clock.rs) and [stateless contract](src/protocol.rs) can all run without the session service.
 
+[Embed in Rust](#use-the-rust-library-without-aws) · [Deploy with CloudFormation](docs/implementation.md#deploy-with-cloudformation)
+
 **Start normally** by opening the board. Choose **Clock** beside the turn indicator to set a time control. **Sound** toggles the audio cues. **New game** opens all session settings. **Untimed** is the default. To set up a puzzle choose **Position / FEN → Clear**, place both kings and the other pieces, choose the side to move and set any castling rights. You can also paste a six-field FEN. Choose **Start as → Choose opponent & clock…** for a timed or multiplayer setup. Select **Load position**. A rejected setup leaves the previous game in place.
 
 **Inspect a move** by playing e2 to e4 and opening **API**. It shows the last command and reply with private values hidden. The board previews immediately, then confirms or restores the prior position. The engine time measures Rust work on the final move. Round trip includes the network and the services.
@@ -13,6 +15,55 @@ The website is a test board. Its HTTP and WebSocket adapters can hold a session 
 [![How a move travels through AWS](docs/architecture.png)](docs/architecture.md)
 
 [Architecture and state machine](docs/architecture.md) · [Full-size diagram](docs/architecture.svg) · [Implementation and deployment](docs/implementation.md) · [UI specification](DESIGN.md) · [Perft benchmarks](docs/benchmarks.md) · [Research](docs/research.md)
+
+## Use the Rust library without AWS
+
+Run `cargo new local-board` and open the new project. Replace the empty `[dependencies]` section in `Cargo.toml` with the following.
+
+```toml
+[dependencies.senchess-rules-engine]
+git = "https://github.com/sespinosav/senchess-rules-engine"
+tag = "v1.0.1"
+default-features = false
+```
+
+Replace `src/main.rs` with this complete example. The caller chooses the move. The library leaves the original position intact, so undo can restore an earlier value.
+
+```rust
+use senchess_rules_engine::{Position, START, evaluate};
+
+fn main() {
+    let initial = Position::parse(START).expect("valid starting position");
+    assert_eq!(initial.legal().len(), 20);
+    assert!(initial.play("e2e5").is_none());
+
+    let after = initial.play("e2e4").expect("legal move");
+    assert!(after.black());
+    assert_eq!(initial.fen(), START);
+    println!("{}", after.fen());
+
+    // Use the same stateless JSON contract locally when a result is needed.
+    let (code, result) = evaluate(
+        r#"{"protocol":1,"moves":["f2f3","e7e5","g2g4"],"uci":"d8h4"}"#,
+    );
+    assert_eq!(code, 200);
+    assert_eq!(result["status"], "checkmate");
+    assert_eq!(result["san"][3], "Qh4#");
+    println!("checkmate · Qh4#");
+}
+```
+
+Run `cargo run` from the new directory. Expect the FEN after e4 followed by checkmate on Qh4#. Substitute a six-field standard FEN for `START` to load your own position. `Position::parse` returns `None` for rejected input. Use `legal()` and `Move::uci()` to display the legal replies. Use `evaluate` with the complete move history for repetition and claims. Reserve `resume` for a checkpoint from a trusted adapter.
+
+**What gets compiled?** [Cargo](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#specifying-dependencies-from-git-repositories) fetches the tagged source when resolving dependencies. Commit the application's `Cargo.lock` to pin the exact revision. After the first build try `cargo run --locked --offline`. A local checkout can replace `git` and `tag` with `path = "../senchess-rules-engine"`.
+
+| Local library | Hosted test service |
+| --- | --- |
+| Links the rules, clock and stateless protocol into your process | Exposes HTTP and WebSocket APIs |
+| Uses `serde` and `serde_json` and their transitive dependencies | Enables the `gateway` binary with the Lambda runtime |
+| Caller supplies moves and owns persistence | Adapters manage authorization, time, sessions and archives |
+
+The local example needs no AWS credentials, remote referee or server. The default `gateway` feature belongs to the hosted build. Keep it disabled in every dependency path when embedding Rules.
 
 ## Who owns the game?
 
@@ -77,7 +128,13 @@ The delivery Lambda returns SAN, FEN, legal replies and the current clock. API G
 
 ![DynamoDB transactions, stream export and partitioned analytics](docs/diagrams/archive.svg)
 
-After the test board explicitly finalizes a session, **DynamoDB** stores the result and participant history conditionally. A stream invokes the export Lambda. It writes a Parquet object to **S3** under the game's end date and mode. **Glue** defines the projected partitions for **Athena**. The library does no database work. [Export code](rooms/lake.py) · [Catalog](infra/catalog.py) · [Recovery and limits](docs/implementation.md)
+After the test board explicitly finalizes a session, **DynamoDB** stores the result and participant history conditionally. A stream invokes the export Lambda. It writes a Parquet object to **S3** under the game's end date and mode. **Glue** defines the projected partitions for **Athena**. The library does no database work. [Export code](rooms/lake.py) · [Glue catalog](infra/runtime.yaml) · [Recovery and limits](docs/implementation.md)
+
+## AWS deployment
+
+CloudFormation manages four stacks in `us-east-1`. The [rooms stack](infra/rooms.yaml) owns the network, Valkey, history, queues and private bucket. The [sessions stack](infra/sessions.yaml) adds durable sessions and private DynamoDB access. The [runtime stack](infra/runtime.yaml) owns the six Lambda functions, IAM roles, logs, API Gateway routes, event sources, schedule and Glue catalog. The [domain stack](infra/domain.yaml) connects the HTTP API to `engine.senchess.io` over TLS.
+
+A release builds ZIPs locally, stages them by SHA-256 in the private bucket and submits a CloudFormation change set. The board gets its WebSocket host from the runtime stack. The signing seed remains in Parameter Store. [Build, review, deploy and roll back](docs/implementation.md#deploy-with-cloudformation).
 
 ## How fast is the generator?
 
@@ -111,23 +168,6 @@ game = send({"type":"game.create"}, keys)
 game = send({"type":"move.submit", "game_id":game["game_id"],
              "revision":game["revision"], "uci":"e2e4"}, keys)
 print(game["board"]["moves_san"])
-```
-
-## Use Rust without the network
-
-Add the repository as a Cargo dependency with default features disabled. The browser target uses the same move generator. Only a trusted adapter should supply a stored checkpoint to `resume`. Call `evaluate` to validate a stateless request from scratch.
-
-```toml
-[dependencies]
-senchess-rules-engine = { git = "https://github.com/sespinosav/senchess-rules-engine", tag = "v1.0.1", default-features = false }
-```
-
-```rust
-use senchess_rules_engine::{resume, START};
-
-let (code, state) = resume(START, &[], "e2e4");
-assert_eq!(code, 200);
-assert_eq!(state["san"][0], "e4");
 ```
 
 ## Try the website guest adapter with JSON

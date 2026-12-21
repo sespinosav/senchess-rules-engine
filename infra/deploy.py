@@ -1,155 +1,198 @@
-"""Deploy the Senchess practice endpoint from the repository root."""
+"""Stage immutable artifacts, review a CloudFormation change set, then execute it."""
 
-import json, time, os
+import argparse
+import base64
+import hashlib
+import os
 from pathlib import Path
-import boto3
+import time
+import uuid
 
-region = "us-east-1"
-name = "senchess-engine-v1"
-tags = {"Project": "Senchess"}
-session = boto3.Session(region_name=region)
-iam, fn, api, logs = map(session.client, ["iam", "lambda", "apigatewayv2", "logs"])
-account = session.client("sts").get_caller_identity()["Account"]
-assert account == os.environ["DEPLOY_ACCOUNT"]
-trust = dict(
-    Version="2012-10-17",
-    Statement=[
-        dict(
-            Effect="Allow",
-            Principal={"Service": "lambda.amazonaws.com"},
-            Action="sts:AssumeRole",
-        )
-    ],
-)
-try:
-    role = iam.get_role(RoleName=name)["Role"]
-    assert {"Key": "Project", "Value": "Senchess"} in role["Tags"]
-except iam.exceptions.NoSuchEntityException:
-    role = iam.create_role(
-        RoleName=name,
-        AssumeRolePolicyDocument=json.dumps(trust),
-        Tags=[dict(Key="Project", Value="Senchess")],
-    )["Role"]
-group = "/aws/lambda/" + name
-try:
-    logs.create_log_group(logGroupName=group, tags=tags)
-except logs.exceptions.ResourceAlreadyExistsException:
-    pass
-logs.put_retention_policy(logGroupName=group, retentionInDays=7)
-policy = dict(
-    Version="2012-10-17",
-    Statement=[
-        dict(
-            Effect="Allow",
-            Action=["logs:CreateLogStream", "logs:PutLogEvents"],
-            Resource=f"arn:aws:logs:{region}:{account}:log-group:{group}:*",
-        )
-    ],
-)
-iam.put_role_policy(
-    RoleName=name, PolicyName="OwnLogs", PolicyDocument=json.dumps(policy)
-)
-bundle = Path("target/engine.zip").read_bytes()
-try:
-    existing = fn.get_function(FunctionName=name)
-    assert existing["Tags"]["Project"] == "Senchess"
-    result = fn.update_function_code(FunctionName=name, ZipFile=bundle, Publish=True)
-    fn.get_waiter("function_updated_v2").wait(FunctionName=name)
-except fn.exceptions.ResourceNotFoundException:
-    for i in range(10):
-        try:
-            result = fn.create_function(
-                FunctionName=name,
-                Runtime="provided.al2023",
-                Architectures=["arm64"],
-                Handler="bootstrap",
-                MemorySize=512,
-                Timeout=4,
-                Role=role["Arn"],
-                Code=dict(ZipFile=bundle),
-                Tags=tags,
-                Publish=True,
-            )
-            break
-        except fn.exceptions.InvalidParameterValueException:
-            if i == 9:
-                raise
-            time.sleep(4)
-    fn.get_waiter("function_active_v2").wait(FunctionName=name)
-arn = result["FunctionArn"].split(":" + name)[0] + ":" + name
-print("Lambda version", result["Version"], flush=True)
-for kind in ["HTTP", "WEBSOCKET"]:
-    ws = kind == "WEBSOCKET"
-    title = name + "-" + kind.lower()
-    gateways = [
-        x
-        for page in api.get_paginator("get_apis").paginate()
-        for x in page["Items"]
-        if x["Name"] == title
-    ]
-    gateway = (
-        gateways[0]
-        if gateways
-        else api.create_api(
-            Name=title,
-            ProtocolType=kind,
-            Tags=tags,
-            **({"RouteSelectionExpression": "$request.body.action"} if ws else {}),
-        )
+import boto3
+from botocore.exceptions import ClientError
+
+STACKS = {
+    "rooms": "senchess-rooms",
+    "sessions": "senchess-sessions",
+    "runtime": "senchess-rules-runtime",
+    "domain": "senchess-engine-domain",
+}
+READY = {
+    "CREATE_COMPLETE",
+    "IMPORT_COMPLETE",
+    "UPDATE_COMPLETE",
+    "UPDATE_ROLLBACK_COMPLETE",
+}
+PACKAGES = ("web", "referee", "delivery", "analytics")
+
+
+def artifact(s3, bucket, account, path):
+    data = path.read_bytes()
+    digest = hashlib.sha256(data)
+    checksum = base64.b64encode(digest.digest()).decode()
+    obj = dict(
+        Bucket=bucket,
+        Key=f"build/rules/{digest.hexdigest()}.zip",
+        ExpectedBucketOwner=account,
     )
-    assert gateway["Tags"]["Project"] == "Senchess"
-    key = gateway["ApiId"]
-    args = dict(ApiId=key)
     try:
-        fn.add_permission(
-            FunctionName=name,
-            StatementId="gateway-" + key,
-            Action="lambda:InvokeFunction",
-            Principal="apigateway.amazonaws.com",
-            SourceArn=f"arn:aws:execute-api:{region}:{account}:{key}/*",
+        s3.put_object(**obj, Body=data, IfNoneMatch="*", ChecksumSHA256=checksum)
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] not in ("PreconditionFailed", "412"):
+            raise
+    if s3.head_object(**obj, ChecksumMode="ENABLED").get("ChecksumSHA256") != checksum:
+        raise ValueError("Artifact checksum mismatch")
+    return digest.hexdigest()
+
+
+def stack(cf, key):
+    try:
+        return cf.describe_stacks(StackName=STACKS[key])["Stacks"][0]
+    except ClientError as exc:
+        error = exc.response["Error"]
+        if error["Code"] == "ValidationError" and "does not exist" in error["Message"]:
+            return None
+        raise
+
+
+def outputs(cf, key):
+    current = stack(cf, key)
+    if not current or current["StackStatus"] not in READY:
+        raise ValueError(f"Finish the {key} stack first")
+    return {x["OutputKey"]: x["OutputValue"] for x in current["Outputs"]}
+
+
+def values(session, cf, args, account, create):
+    if args.stack == "rooms":
+        return {}
+    if args.stack == "sessions":
+        vpc = cf.describe_stack_resource(
+            StackName=STACKS["rooms"], LogicalResourceId="Network"
+        )["StackResourceDetail"]["PhysicalResourceId"]
+        tables = session.client("ec2").describe_route_tables(
+            Filters=[dict(Name="vpc-id", Values=[vpc])]
+        )["RouteTables"]
+        if len(tables) != 1 or not any(a["Main"] for a in tables[0]["Associations"]):
+            raise ValueError("Review private route tables")
+        return dict(Network=vpc, PrivateRoutes=tables[0]["RouteTableId"])
+    if args.stack == "domain":
+        result = dict(Api=outputs(cf, "runtime")["HttpApiId"])
+        if create:
+            result["Zone"] = os.environ["HOSTED_ZONE_ID"]
+        return result
+
+    sessions = stack(cf, "sessions")
+    if not sessions or sessions["StackStatus"] not in READY:
+        raise ValueError("Finish the sessions stack first")
+    base = outputs(cf, "rooms")
+    result = {
+        k: base[k]
+        for k in ("Bucket", "First", "Second", "Group", "Endpoint", "Stream", "Jobs")
+    }
+    if create:
+        if set(args.packages) != set(PACKAGES):
+            raise ValueError("A new runtime needs all four packages")
+        result["BoardOwner"] = os.environ["BOARD_OWNER_FINGERPRINT"]
+    for package in args.packages:
+        result[package.title() + "Sha"] = artifact(
+            session.client("s3"),
+            base["Bucket"],
+            account,
+            Path(os.environ["BUILD"]) / (package + ".zip"),
         )
-    except fn.exceptions.ResourceConflictException:
-        pass
-    integrations = api.get_integrations(**args)["Items"]
-    uri = f"arn:aws:apigateway:{region}:lambda:path/2015-03-31/functions/{arn}/invocations"
-    integration = (
-        integrations[0]
-        if integrations
-        else api.create_integration(
-            **args,
-            IntegrationType="AWS_PROXY",
-            IntegrationMethod="POST",
-            IntegrationUri=uri,
-            **({} if ws else {"PayloadFormatVersion": "2.0"}),
+    return result
+
+
+def changes(cf, name, change_set):
+    while True:
+        plan = cf.describe_change_set(StackName=name, ChangeSetName=change_set)
+        if plan["Status"] not in ("CREATE_PENDING", "CREATE_IN_PROGRESS"):
+            break
+        time.sleep(3)
+    if plan["Status"] != "CREATE_COMPLETE":
+        reason = plan.get("StatusReason", "Missing change set")
+        if (
+            "didn't contain changes" in reason
+            or "No updates are to be performed" in reason
+        ):
+            print("No changes")
+            return None
+        raise ValueError(reason)
+    if (
+        plan["StackName"] != name
+        or plan["ExecutionStatus"] != "AVAILABLE"
+        or plan.get("NextToken")
+    ):
+        raise ValueError("Unexpected stack or incomplete plan")
+    for item in plan["Changes"]:
+        change = item["ResourceChange"]
+        print(change["Action"], change["LogicalResourceId"], change.get("Scope", []))
+        if (
+            change["Action"] not in ("Add", "Modify")
+            or change.get("Replacement", "False") != "False"
+        ):
+            raise ValueError(
+                "A removal or possible replacement requires separate review"
+            )
+    return plan
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("plan", "apply"))
+    parser.add_argument("stack", choices=STACKS)
+    parser.add_argument("--packages", nargs="+", choices=PACKAGES, default=[])
+    parser.add_argument("--change-set")
+    args = parser.parse_args()
+    if args.packages and (args.stack != "runtime" or args.action != "plan"):
+        parser.error("Use --packages only with plan runtime")
+    if (args.action == "apply") != bool(args.change_set):
+        parser.error("Only apply requires --change-set NAME")
+    session = boto3.Session(region_name="us-east-1")
+    account = session.client("sts").get_caller_identity()["Account"]
+    if account != os.environ["DEPLOY_ACCOUNT"]:
+        raise ValueError("Account mismatch")
+    cf = session.client("cloudformation")
+    name = STACKS[args.stack]
+    prior = stack(cf, args.stack)
+    create = not prior or prior["StackStatus"] == "REVIEW_IN_PROGRESS"
+    if args.action == "plan":
+        body = Path(__file__).with_name(args.stack + ".yaml").read_text()
+        definitions = cf.validate_template(TemplateBody=body).get("Parameters", [])
+        params = values(session, cf, args, account, create)
+        entries = []
+        for definition in definitions:
+            key = definition["ParameterKey"]
+            if key in params:
+                entries.append(dict(ParameterKey=key, ParameterValue=params[key]))
+            elif not create:
+                entries.append(dict(ParameterKey=key, UsePreviousValue=True))
+            elif "DefaultValue" not in definition:
+                raise ValueError(f"Missing {key}")
+        args.change_set = "rules-" + uuid.uuid4().hex
+        cf.create_change_set(
+            StackName=name,
+            ChangeSetName=args.change_set,
+            TemplateBody=body,
+            Parameters=entries,
+            ChangeSetType="CREATE" if create else "UPDATE",
+            Capabilities=["CAPABILITY_NAMED_IAM"],
         )
-    )
-    routes = api.get_routes(**args)["Items"]
-    route = (
-        routes[0]
-        if routes
-        else api.create_route(
-            **args,
-            RouteKey="$default",
-            Target="integrations/" + integration["IntegrationId"],
-            **({"RouteResponseSelectionExpression": "$default"} if ws else {}),
+        if changes(cf, name, args.change_set):
+            print(
+                f"Review {name} then run python infra/deploy.py apply {args.stack} --change-set {args.change_set}"
+            )
+    else:
+        plan = changes(cf, name, args.change_set)
+        if not plan:
+            return
+        cf.execute_change_set(ChangeSetName=plan["ChangeSetId"])
+        waiter = "stack_create_complete" if create else "stack_update_complete"
+        cf.get_waiter(waiter).wait(
+            StackName=name, WaiterConfig={"Delay": 6, "MaxAttempts": 400}
         )
-    )
-    if ws:
-        routeargs = dict(**args, RouteId=route["RouteId"])
-        if not api.get_route_responses(**routeargs)["Items"]:
-            api.create_route_response(**routeargs, RouteResponseKey="$default")
-    stage = "live" if ws else "$default"
-    if not api.get_stages(**args)["Items"]:
-        api.create_stage(
-            **args,
-            StageName=stage,
-            AutoDeploy=True,
-            DefaultRouteSettings=dict(
-                ThrottlingBurstLimit=60, ThrottlingRateLimit=25.0
-            ),
-            Tags=tags,
-        )
-    print(gateway["ApiEndpoint"] + ("/live" if ws else ""), flush=True)
-    if not ws:
-        http = key
-print("HTTP API ID for domain stack", http)
+        print(name, stack(cf, args.stack)["StackStatus"])
+
+
+if __name__ == "__main__":
+    main()

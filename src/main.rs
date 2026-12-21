@@ -3,10 +3,19 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use lambda_runtime::{Error, LambdaEvent, service_fn};
 use serde_json::{Value, json};
 
+fn socket_host() -> &'static str {
+    static HOST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    HOST.get_or_init(|| {
+        let id = std::env::var("SOCKET_API_ID").expect("missing WebSocket API ID");
+        assert!(!id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric()));
+        format!("{id}.execute-api.us-east-1.amazonaws.com")
+    })
+}
+
 fn response(status: u16, mime: &str, body: String, binary: bool) -> Value {
     json!({"statusCode":status,"isBase64Encoded":binary,"headers":{
  "content-type":mime,"cache-control":if binary{"public,max-age=86400"}else{"no-store"},
- "content-security-policy":"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://4tfufg45ud.execute-api.us-east-1.amazonaws.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+ "content-security-policy":format!("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://{}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",socket_host()),
  "x-content-type-options":"nosniff","referrer-policy":"no-referrer","strict-transport-security":"max-age=31536000"
  },"body":body})
 }
@@ -95,7 +104,7 @@ fn route(e: &Value) -> Value {
                 return response(
                     200,
                     "text/html; charset=utf-8",
-                    include_str!("../web/doc.html").into(),
+                    include_str!("../web/doc.html").replace("__SOCKET_HOST__", socket_host()),
                     false,
                 );
             }
@@ -103,7 +112,7 @@ fn route(e: &Value) -> Value {
                 return response(
                     200,
                     "text/html; charset=utf-8",
-                    include_str!("../web/doc.html").into(),
+                    include_str!("../web/doc.html").replace("__SOCKET_HOST__", socket_host()),
                     false,
                 );
             }
@@ -130,7 +139,7 @@ fn route(e: &Value) -> Value {
                 return response(
                     200,
                     "text/javascript; charset=utf-8",
-                    include_str!("../web/app.js").into(),
+                    include_str!("../web/app.js").replace("__SOCKET_HOST__", socket_host()),
                     false,
                 );
             }
