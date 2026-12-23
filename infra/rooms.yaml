@@ -53,6 +53,7 @@ Resources:
     UpdateReplacePolicy: Retain
     Properties:
       TableName: senchess-history
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - {AttributeName: pk, AttributeType: S}
